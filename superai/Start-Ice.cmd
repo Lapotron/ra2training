@@ -11,7 +11,7 @@ if exist "runs\local-ice" (
 )
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "windows\ice-model.ps1"
 if errorlevel 1 exit /b 1
-set "MODEL=runs\hf-v0030\ice-8m.pt"
+set "MODEL=runs\hf-v0036\ice-8m.pt"
 "%PY%" -B ice_start.py --device cuda --check --init "%MODEL%"
 if errorlevel 1 exit /b 1
 set "MODE=--init %MODEL%"

@@ -9,6 +9,30 @@ import remote_selfplay as rs
 
 
 class RemoteSchedule(TestCase):
+    def test_default_launch_uses_32_workers_and_separate_history(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.assertEqual(rs.OUT.name, "ice-remote-v0036")
+            old = root / "ice-remote"
+            old.mkdir()
+            rs.duel.write(old / "state.json", dict(version=2, history=[], settings=dict(hidden=1536, parameters=7847173)))
+            fixed = rs.RemoteLeague.__new__(rs.RemoteLeague)
+            fixed.parent = "99da084ad4a84bec7df69a1503bdc88921092ceca65a3dba5a33e7a3ac30df90"
+            fixed.book_sha = "fa79e67b68167e925c538012558325c31fc3af7bdba295d0932fb62ceec2009c"
+            with (patch.object(rs.arena, "RUNTIME", root), patch.object(rs.duel, "RUNS", root),
+                  patch.object(rs, "OUT", root / rs.OUT.name), patch.object(monitor, "RUNS", root),
+                  patch("sys.argv", ["remote_selfplay.py", "--actor", __file__]),
+                  patch.object(rs.torch.cuda, "is_available", return_value=True),
+                  patch.object(rs.torch, "set_num_threads"), patch.object(rs.shutil, "disk_usage") as disk,
+                  patch.object(rs, "RemoteLeague", return_value=fixed), patch.object(rs.train, "train") as train):
+                disk.return_value.free = 50 * 2**30
+                rs.main()
+                args = train.call_args.args[0]
+                self.assertEqual((args.workers, args.batch, args.minutes), (32, 32, 480))
+                self.assertEqual(args.init, root / "hf-v0036/ice-8m.pt")
+                self.assertFalse(args.resume)
+                self.assertEqual(monitor.training_root("training-remote"), old)
+
     def test_seeds_countries_and_seats(self):
         used = set()
         for version in range(128):
@@ -47,7 +71,7 @@ class RemoteSchedule(TestCase):
                 rows.append(row)
             fixed.validate_selfplay(state, version, start, rows)
             self.assertEqual(sum("mirror" in r for r in rows), 16 if version else 32)
-            self.assertEqual(sum(r["games"] for r in monitor._snapshot_scores(rows, version, "ice-remote")), 32)
+            self.assertEqual(sum(r["games"] for r in monitor._snapshot_scores(rows, version, "ice-remote-v0036")), 32)
             for change in [dict(verified=False), dict(telemetry=rows[0]["telemetry"]),
                            dict(mirror=rows[0]["mirror"]), dict(enemy_policy="tampered")]:
                 with self.assertRaises(ValueError):
@@ -55,13 +79,13 @@ class RemoteSchedule(TestCase):
 
     def test_dashboard_and_empty_rating(self):
         with TemporaryDirectory() as tmp, patch.object(monitor, "RUNS", Path(tmp).resolve()):
-            root = monitor.RUNS / "ice-remote"
+            root = monitor.RUNS / "ice-remote-v0036"
             root.mkdir()
             settings = dict(hidden=1536, parameters=7847173, experiment="remote-ice-v1")
             rs.duel.write(root / "state.json", dict(version=0, history=[], settings=settings))
-            self.assertEqual(monitor.training_root("training-remote"), root)
-            self.assertEqual(monitor.TRAINING_PREFIXES[root.name], "training-remote")
+            self.assertEqual(monitor.training_root("training-remote36"), root)
+            self.assertEqual(monitor.TRAINING_PREFIXES[root.name], "training-remote36")
             self.assertTrue(monitor.progress(root)["wide"])
             report = ice_elo.audit(root)
-            self.assertEqual(report["unrated"], "Remote v0000")
+            self.assertEqual(report["unrated"], "Remote36 v0000")
             self.assertEqual(report["rated_games"], 0)

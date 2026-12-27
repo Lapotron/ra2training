@@ -1229,7 +1229,7 @@ def _unit_preflight(folder):
 TRAINING_RUNS = {"training": "campaign", "training-8m": "ice-8m", "training-battle": "ice-battle",
                  "training-rapid": "ice-rapid", "training-selfplay": "ice-selfplay",
                   "training-pairs": "ice-pairs", "training-map":"ice-map", "training-local":"local-ice",
-                  "training-remote": "ice-remote"}
+                  "training-remote": "ice-remote", "training-remote36": "ice-remote-v0036"}
 TRAINING_PREFIXES = {folder: source for source, folder in TRAINING_RUNS.items() if folder in WIDE_RUNS}
 
 
@@ -1660,7 +1660,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/status":
             body, kind = self.server.stream.get(), "application/json"
-        elif path in ("/api/ice-pairs/elo", "/api/ice-map/elo", "/api/ice-remote/elo"):
+        elif path in ("/api/ice-pairs/elo", "/api/ice-map/elo", "/api/ice-remote/elo", "/api/ice-remote-v0036/elo"):
             # Rebuilding from new receipts should never block the live status stream.
             if not _ELO_LOCK.acquire(blocking=False):
                 return self.send_error(429)

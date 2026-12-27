@@ -2,10 +2,10 @@
 param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$dest = Join-Path $root 'runs\hf-v0030'
-$base = 'https://huggingface.co/azuss2/ra2-ice-8m/resolve/ba6c813689813e9c9662345118dad5f9c9afb200'
+$dest = Join-Path $root 'runs\hf-v0036'
+$base = 'https://huggingface.co/azuss2/ra2-ice-8m/resolve/c4f34ecc34fb803b9e55205aa64640f78f3c85a6'
 $files = @{
-    'ice-8m.pt' = 'ada1151f99c46ef81913deeffde084b8c4cc8ffab92e3cd281f5faefb7cffa54'
+    'ice-8m.pt' = '99da084ad4a84bec7df69a1503bdc88921092ceca65a3dba5a33e7a3ac30df90'
     'ice-8m.book' = 'fa79e67b68167e925c538012558325c31fc3af7bdba295d0932fb62ceec2009c'
 }
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
@@ -23,7 +23,7 @@ foreach ($name in $files.Keys) {
         Copy-Item -LiteralPath $local -Destination $target
         continue
     }
-    Write-Host "Downloading v0030 $name"
+    Write-Host "Downloading v0036 $name"
     $tmp = Join-Path $dest ([guid]::NewGuid().ToString('N') + '.part')
     try {
         curl.exe --fail --location --retry 5 --output $tmp "$base/$name"
@@ -35,4 +35,4 @@ foreach ($name in $files.Keys) {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp }
     }
 }
-Write-Host 'Ice 8M v0030 checkpoint and opening book verified.'
+Write-Host 'Ice 8M v0036 checkpoint and opening book verified.'

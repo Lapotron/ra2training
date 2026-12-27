@@ -22,8 +22,8 @@ import stall_cost
 import train
 
 
-OUT = duel.RUNS / "ice-remote"
-SEED = 24_300_000
+OUT = duel.RUNS / "ice-remote-v0036"
+SEED = 24_600_000
 BATCH = 32
 
 
@@ -71,7 +71,7 @@ def stock_match(folder, p, q, room, seed, swap, **kwargs):
 
 
 class RemoteLeague(battle8.BattleIce):
-    initial_policy = "aba7994b1753be5a58526942e08087cf5ac4b801466cfa62f5e7b29618214b0a"
+    initial_policy = "e48aa5d9cd23a867022b2c6e0152db10f43267de2ceb76b7860cd831502d4baa"
     learner = ice_start.StarterLearner
     round_reserve = staticmethod(paired8.PairedIce.round_reserve)
     teach = staticmethod(paired8.PairedIce.teach)
@@ -197,13 +197,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=128)
     parser.add_argument("--minutes", type=float, default=480)
-    parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--workers", type=int, default=BATCH)
     parser.add_argument("--actor", type=Path)
     args = parser.parse_args()
     paired8.budget(args.rounds, args.minutes, args.workers)
     torch.set_num_threads(2)
     actor = args.actor or Path((arena.RUNTIME / "ice-actor.txt").read_text(encoding="utf-8-sig").strip())
-    source = duel.RUNS / "hf-v0030/ice-8m.pt"
+    source = duel.RUNS / "hf-v0036/ice-8m.pt"
     with (arena.RUNTIME / "campaign.lock").open("a+b") as lock:
         lock.seek(0)
         try:
@@ -215,11 +215,11 @@ def main():
         if shutil.disk_usage(arena.RUNTIME).free < 21 * 2**30:
             parser.error("Keep at least 21 GiB free for training.")
         if (OUT / "STOP").exists():
-            parser.error("Remove runs/ice-remote/STOP to resume self-play")
+            parser.error("Remove runs/ice-remote-v0036/STOP to resume self-play")
         fixed = RemoteLeague(actor.resolve(strict=True), source)
-        if (fixed.parent != "ada1151f99c46ef81913deeffde084b8c4cc8ffab92e3cd281f5faefb7cffa54"
+        if (fixed.parent != "99da084ad4a84bec7df69a1503bdc88921092ceca65a3dba5a33e7a3ac30df90"
                 or fixed.book_sha != "fa79e67b68167e925c538012558325c31fc3af7bdba295d0932fb62ceec2009c"):
-            raise ValueError("Expected published v0030 and its opening book")
+            raise ValueError("Expected published v0036 and its opening book")
         resume = (OUT / "state.json").exists()
         train.train(argparse.Namespace(
             out=OUT, resume=resume, fixed=fixed, init=None if resume else source, actor=actor,

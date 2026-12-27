@@ -17,7 +17,7 @@ import training_replays as tr
 BASE = 1500.
 K = 24.
 PROVISIONAL = 12
-LABELS = {"ice-pairs": "Paired", "ice-map":"Map", "ice-remote": "Remote", "ice-selfplay": "Self-play", "ice-rapid": "Rapid"}
+LABELS = {"ice-pairs": "Paired", "ice-map":"Map", "ice-remote": "Remote", "ice-remote-v0036": "Remote36", "ice-selfplay": "Self-play", "ice-rapid": "Rapid"}
 _lock = threading.Lock()
 
 
