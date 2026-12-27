@@ -31,22 +31,23 @@ class FieldTrialLimits(unittest.TestCase):
     def launch(self):
         trial.run(self.actor, 'test', 'practice', workers=1, book=self.book)
 
-    def test_fresh_and_resumed_launch_explicit_50k(self):
+    def test_fresh_and_resumed_launch_explicit_60k(self):
         for _ in range(2):
             with self.assertRaisesRegex(RuntimeError, 'stopped at launch'):
                 self.launch()
-            self.assertEqual(self.engine.run.call_args.kwargs['frames'], 50000)
-            self.assertEqual(trial.load(self.path)['limit'], 50000)
+            self.assertEqual(self.engine.run.call_args.kwargs['frames'], 60000)
+            self.assertEqual(trial.load(self.path)['limit'], 60000)
         self.assertEqual(self.engine.run.call_count, 2)
 
     def test_old_receipts_keep_their_limit_and_cannot_mix(self):
         with self.assertRaisesRegex(RuntimeError, 'stopped at launch'):
             self.launch()
         plan = trial.load(self.path)
-        del plan['limit']
+        self.assertEqual(trial._limit({}), 60000)
+        plan['limit'] = 50000
         trial.write(self.path, plan)
         before = self.path.read_bytes()
-        self.assertEqual(trial._limit(plan), 60000)
+        self.assertEqual(trial._limit(plan), 50000)
         self.engine.reset_mock()
         with self.assertRaisesRegex(ValueError, 'new field trial label'):
             self.launch()

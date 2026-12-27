@@ -57,7 +57,7 @@ def _cohort(event, fresh):
     plan_path=root/"plan.json"
     _stamp(plan_path)
     plan=tr._read(plan_path)
-    _check(plan["version"]==87 and plan["limit"]==50000)
+    _check(plan["version"]==87 and plan["limit"] in arena.RECORDED_LIMITS)
     parent=RUNS/"campaign/v0087.bin"
     book=parent.with_suffix(".book")
     files=[book,arena.HOST,arena.RUNNER,arena.RUNNER.with_suffix(".dll"),arena.RUNTIME/"archives.json"]
@@ -132,7 +132,7 @@ def _decision(ids, fresh):
         models,modes=dt.variants(source,stage)
         fixtures=dt.fixtures(stage,plan["block"])
         files=dt.inputs(source,stage,actor)
-    _check(plan["stage"]==stage and plan["version"]==3 and plan["limit"]==50000
+    _check(plan["stage"]==stage and plan["version"]==3 and plan["limit"] in arena.RECORDED_LIMITS
            and plan["greedy"] is (stage!="collect") and plan["lambdas"]==({} if teaching else dt.LAMBDAS)
            and plan["fixtures"]==fixtures and plan["seeds"]==[g["seed"] for g in fixtures]
            and plan["modes"]==modes and set(plan["files"])=={str(p) for p in files})

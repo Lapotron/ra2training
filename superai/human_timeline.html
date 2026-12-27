@@ -149,7 +149,7 @@ const detail=e=>[names[e.type]||e.type,e.x!=null?"("+e.x+", "+e.y+")":""].filter
 const label=e=>(e.planned?"Plan · ":"")+(labels[e.action]||e.action);
 function tag(name,content){const el=document.createElement(name);el.textContent=content;return el}
 function button(text,fn){const el=tag("button",text);el.onclick=fn;return el}
-const trainingLimit=50000;
+const trainingLimit=60000;
 let game,chart,visible=[],selected=0,routeFrames=new Map();
 function jump(parent,name,frame,link=false){
  const btn=button(name,()=>{
@@ -231,7 +231,7 @@ function show(gameNo){
  if(largest)chapters.push(["Largest attack · "+largest.actors,largest.frame]);
  $("limit").hidden=s.frames<=trainingLimit;
  if(s.frames>trainingLimit){
-    chapters.push(["50k cutoff",trainingLimit]);
+    chapters.push([trainingLimit/1000+"k cutoff",trainingLimit]);
     $("limit").textContent=attacks.filter(e=>e.frame>trainingLimit).length+" of "+attacks.length+" direct attack batches came after the "+fmt(trainingLimit)+"-frame training cutoff.";
  }
  chapters.sort((a,b)=>a[1]-b[1]).forEach(([name,frame])=>jump("keys",name,frame));

@@ -137,7 +137,8 @@ def _verified(folder,model,pins,stamps,serialized,settings):
     # cache key. Appending a new journal entry needn't rehash old replays.
     proof=tr._listing(folder,model,pins,stamps,serialized)
     cfg=tr._read(folder/"duel.json")
-    if (not proof["verified"] or proof["frame_limit"]!=50000 or cfg["map"]!="XMP32S8.MAP"
+    if (not proof["verified"] or proof["frame_limit"] not in tr.arena.RECORDED_LIMITS
+            or proof["frame_limit"]!=cfg["maxFrames"] or cfg["map"]!="XMP32S8.MAP"
             or cfg["rules"]!="full" or cfg["gameMode"]!="yr:battle" or cfg["intervalFrames"]!=16
             or not cfg["superweapons"] or not cfg["shroud"] or cfg["crates"]
             or cfg["startingCredits"]!=10000 or not cfg["shortGame"] or cfg["unitCount"]!=0):

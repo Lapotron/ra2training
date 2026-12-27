@@ -25,7 +25,7 @@ def play(enemy=6, seed=None, swap=False, version=None, actor=ACTOR):
     if seed is None:
         seed=530000000+secrets.randbelow(10000000)
     if (enemy not in gem_trial.COUNTRIES or not 1<=seed<=2147483647 or
-            arena.FRAME_LIMIT!=50000 or arena.MAPS["ice"][1]!=(0,6)):
+            arena.FRAME_LIMIT!=60000 or arena.MAPS["ice"][1]!=(0,6)):
         raise ValueError("Expected a standard Ice scenario")
     state=paired8.read(paired8.OUT/"state.json")
     if version is None:

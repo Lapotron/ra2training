@@ -192,7 +192,7 @@ class SelfIce(battle8.BattleIce):
 
 def run(rounds=3,minutes=90,workers=match_slots.WORKERS,resume=False):
     if (not 1<=workers<=match_slots.WORKERS or not 1<=rounds<=24 or not 0<minutes<=120 or
-            arena.FRAME_LIMIT!=50000 or arena.MAPS["ice"]!=ice_only.ROOM):
+            arena.FRAME_LIMIT!=60000 or arena.MAPS["ice"]!=ice_only.ROOM):
         raise ValueError("Invalid budget or Ice rules")
     with (arena.RUNTIME/"campaign.lock").open("a+b") as lock:
         lock.seek(0)

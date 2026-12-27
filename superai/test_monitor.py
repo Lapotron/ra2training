@@ -31,7 +31,7 @@ class MonitorTests(unittest.TestCase):
     def test_frame_limits(self):
         with TemporaryDirectory() as base, patch.object(monitor, "RUNS", Path(base).resolve()):
             data = monitor.snapshot()
-            self.assertEqual((data["frame_limit"], data["legacy_limit"]), (50000, 60000))
+            self.assertEqual((data["frame_limit"], data["legacy_limit"]), (60000, 50000))
 
     def test_search_requires_attached_selection_and_complete_panels(self):
         with TemporaryDirectory() as base, patch.object(monitor, "RUNS", Path(base).resolve()):

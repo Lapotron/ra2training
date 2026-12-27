@@ -24,7 +24,7 @@ async function run() {
       assert.equal(await page.locator("#mission").isVisible(),false);
       assert.match(await page.locator("#wallCount").innerText(),/4 wall orders/);
       assert.match(await page.locator("#defenseNote").innerText(),/184 frames later/);
-      assert.match(await page.locator("#limit").innerText(),/97 of 130/);
+      assert.match(await page.locator("#limit").innerText(),/86 of 130/);
       const fortStages=[["First wall","2595","Fortress Wall"],["Bunker","6203","Battle Bunker"],
         ["MCV","9251","Soviet MCV"],["Remote Tesla","12775","Tesla Coil"],
         ["Ore refinery","12959","Ore Refinery"],["Battle Lab","15588","Battle Lab"],
@@ -38,7 +38,7 @@ async function run() {
         if(label==="Ore refinery")
           assert.deepEqual(await page.locator("#map text").allTextContents(),["Tesla Coil","Refinery"]);
       }
-      for(const [name,frame,size] of [["First 16+ attack","41577","16"],["50k cutoff","50000",null],
+      for(const [name,frame,size] of [["First 16+ attack","41577","16"],["60k cutoff","60000",null],
                                      ["Largest attack · 30","55538","30"]]) {
         await page.getByRole("button",{name,exact:true}).click();
         assert.equal(await page.locator("#seek").inputValue(),frame);
@@ -103,7 +103,7 @@ async function run() {
       assert.equal(await page.locator("#mission").isVisible(),true);
       assert.match(await page.locator("#mission").innerText(),/cannot confirm boarding/i);
       assert.match(await page.locator("#moveCount").innerText(),/41 carrier move orders/);
-      assert.match(await page.locator("#limit").innerText(),/63 of 114/);
+      assert.match(await page.locator("#limit").innerText(),/54 of 114/);
       assert.equal(await page.locator("#rows .active td:nth-child(2)").innerText(),"Enter");
       const stages=[["5264","Enter"],["5731","Move"],["8095","Attack"],["8205","Deploy"],["8271","Capture / occupy"]];
       for (const [i,[frame,action]] of stages.entries()) {
@@ -114,7 +114,7 @@ async function run() {
         assert.equal(await page.locator("#rows .active td:nth-child(2)").innerText(),action);
       }
       assert.equal(await page.locator("#map circle[fill='#ed9877']").count(),41);
-      for (const [name,frame] of [["First Rhino","12123"],["50k cutoff","50000"],["Largest attack · 39","70380"]]) {
+      for (const [name,frame] of [["First Rhino","12123"],["60k cutoff","60000"],["Largest attack · 39","70380"]]) {
         await page.getByRole("button",{name,exact:true}).click();
         assert.equal(await page.locator("#seek").inputValue(),frame);
         assert.equal(await page.locator("#filter").inputValue(),"all");

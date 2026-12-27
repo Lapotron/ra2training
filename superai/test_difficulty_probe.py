@@ -38,8 +38,8 @@ class TestDifficultyProbe(unittest.TestCase):
             for g in subset:
                 cfg = dp.config(g, "easy")
                 self.assertEqual(cfg["map"], "XMP32S8.MAP")
-                self.assertEqual(cfg["maxFrames"], 50000)
-                self.assertEqual(dp.config(g, "easy", 60000)["maxFrames"], 60000)
+                self.assertEqual(cfg["maxFrames"], 60000)
+                self.assertEqual(dp.config(g, "easy", 50000)["maxFrames"], 50000)
                 with self.assertRaises(ValueError):
                     dp.config(g, "easy", 51000)
                 self.assertEqual(cfg["scenarioSeed"], g["seed"])

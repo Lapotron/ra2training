@@ -108,7 +108,7 @@ class TeamTest(unittest.TestCase):
     def test_fixed_rotation(self):
         for start in range(8):
             cfg = team.config(self.ref, start, 3)
-            self.assertEqual(cfg["maxFrames"], 50000)
+            self.assertEqual(cfg["maxFrames"], 60000)
             self.assertEqual(cfg["seed"], team.BASE + 3)
             self.assertEqual(
                 [s["waypoint"] for s in cfg["lineup"]],

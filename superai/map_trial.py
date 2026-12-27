@@ -28,7 +28,7 @@ def game(mode, actor, version, enemy, seed, starts, swap, frames, prior=None, ro
         starts = arena.MAPS[room][1]
     else:
         raise ValueError("Unknown test map")
-    if not 1 <= seed <= 2147483647 or enemy not in gem_trial.COUNTRIES or not 512 <= frames <= 50000:
+    if not 1 <= seed <= 2147483647 or enemy not in gem_trial.COUNTRIES or not 512 <= frames <= arena.FRAME_LIMIT:
         raise ValueError("Invalid Ice scenario")
     league = duel.RUNS/"ice-map" if trained_map else paired8.OUT
     model = league / f"v{version:04}.bin"
@@ -60,7 +60,7 @@ def game(mode, actor, version, enemy, seed, starts, swap, frames, prior=None, ro
         raise ValueError("Expected a map-aware player")
     if mode == "gems" and signature != play_gems.ACTOR_SHA:
         raise ValueError("Gem reference changed")
-    standard = room == "ice" and list(starts) == [0,6] and frames == 50000
+    standard = room == "ice" and list(starts) == [0,6] and frames == arena.FRAME_LIMIT
     folder = (play_gems.ROOT if mode == "map" and standard else OUT) / f"v{version:04}-{seed}-{uuid.uuid4().hex[:8]}"
     folder.mkdir(parents=True)
     p = duel.player(model,6,name="Learner",seed=seed^0x39A40DB3)
@@ -126,7 +126,7 @@ def main():
     cli.add_argument("--trained-map",action="store_true",help="Use a completed experimental map league checkpoint")
     cli.add_argument("--seed",type=int)
     cli.add_argument("--starts",type=int,nargs=2,default=[0,6])
-    cli.add_argument("--frames",type=int,default=50000)
+    cli.add_argument("--frames",type=int,default=arena.FRAME_LIMIT)
     cli.add_argument("--workers",type=int,choices=range(1,5),default=2)
     cli.add_argument("--pairs",type=int,choices=range(1,9))
     cli.add_argument("--swap",action="store_true")

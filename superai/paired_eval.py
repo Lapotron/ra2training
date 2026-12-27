@@ -64,7 +64,7 @@ def evaluate(version, seed, deadline, *, workers=24):
         raise ValueError("Paired comparison disagrees with verified outcomes")
     record = dict(version=version, seed=seed, root=str(root),
                   model=plan["model_hashes"]["paired"], parent=paired8.PARENT_SHA,
-                  actor=paired8.ACTOR_SHA, style="standard", frame_limit=50000,
+                  actor=paired8.ACTOR_SHA, style="standard", frame_limit=plan["frame_limit"],
                   plan_sha256=proof["plan_sha256"], verified_games=24,
                   base_wdl=habits["base_wdl"], candidate_wdl=habits["candidate_wdl"],
                   better_same_worse=change, alerts=habits["alerts"], automatic_promotion=False)

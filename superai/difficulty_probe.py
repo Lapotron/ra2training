@@ -87,7 +87,7 @@ def baseline(g):
         "Development receipts do not match incumbent",
     )
     check(r["evidence"] == _evidence(game), "Development evidence changed")
-    check(read(game / "duel.json") == config(g, "brutal", arena.LEGACY_LIMIT), "Development settings mismatch")
+    check(read(game / "duel.json") == config(g, "brutal", arena.UNVERSIONED_LIMIT), "Development settings mismatch")
     return game, r
 
 
@@ -286,7 +286,7 @@ def validate(g, level, setting):
             and abs(row["finished"] - row["started"] - row["wall_s"]) < 5,
             "Inconsistent run timing",
         )
-    cfg = config(g, level, row.get("limit", arena.LEGACY_LIMIT))
+    cfg = config(g, level, row.get("limit", arena.UNVERSIONED_LIMIT))
     check(read(path / "duel.json") == cfg, "Mismatched actor command, seat, seed or settings")
     engine = read(path / "match/engine/round-1.json")
     base_engine = read(root / "match/engine/round-1.json")

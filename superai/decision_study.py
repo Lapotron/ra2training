@@ -25,7 +25,7 @@ def read_phase(root, stage):
     games = trial.fixtures(stage, plan["block"])
     if (plan["fixtures"] != games or plan["modes"] != modes or plan["stage"] != stage
             or plan["greedy"] is not (stage == "screen") or plan["lambdas"] != trial.LAMBDAS
-            or plan["limit"] != 50_000 or result["plan"] != digest(folder/"plan.json")
+            or plan["limit"] not in trial.arena.RECORDED_LIMITS or result["plan"] != digest(folder/"plan.json")
             or plan["files"] != trial.pins(trial.inputs(root, stage, Path(plan["actor"])))):
         raise ValueError("Stale decision experiment")
     expected = [(g, m) for g in games for m in modes]

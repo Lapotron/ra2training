@@ -75,7 +75,7 @@ def attach_trace(folder, row, episode):
         raise ValueError("Mismatch between the training result and native Brutal match")
     cfg = read(folder/"duel.json")
     args = cfg["bots"]["Learner"]["args"]
-    if (cfg["shroud"] is not True or cfg["maxFrames"]!=50_000 or cfg["map"]!=ice_only.ROOM[0]
+    if (cfg["shroud"] is not True or cfg["maxFrames"]!=arena.FRAME_LIMIT or cfg["map"]!=ice_only.ROOM[0]
             or any(args.count(flag)!=1 for flag in (*FLAGS,"--sample","--seed"))
             or int(args[args.index("--seed")+1])!=(row["seed"] ^ 0x39A40DB3)
             or any(args.count(flag)!=1 or Path(args[args.index(flag)+1])!=folder/name for flag,name in LOGS)):
@@ -126,7 +126,7 @@ class BattleIce(ice8.FixedIce):
 
 def run(actor, rounds, minutes, workers, resume):
     if (not 1<=workers<=match_slots.WORKERS or not 1<=rounds<=24 or not 0<minutes<=120
-            or arena.FRAME_LIMIT!=50_000 or arena.MAPS["ice"]!=ice_only.ROOM):
+            or arena.FRAME_LIMIT!=60_000 or arena.MAPS["ice"]!=ice_only.ROOM):
         raise ValueError("Invalid local budget or modified Ice rules")
     with (arena.RUNTIME/"campaign.lock").open("a+b") as lock:
         lock.seek(0)

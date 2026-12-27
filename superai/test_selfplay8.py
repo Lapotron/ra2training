@@ -67,7 +67,7 @@ class SelfPlayTests(unittest.TestCase):
             self.fixed.prepare(p,folder/"sample.book",1)
             p["args"].extend(["--book",str(folder/"sample.book"),"--short-game",str(folder/"sales.txt")])
             q,seed,reverse=self.fixed.selfplay_opponent(p,folder,self.state,0,i)
-            cfg,seat=arena._config(p,q,"ice",seed,reverse,50000)
+            cfg,seat=arena._config(p,q,"ice",seed,reverse,60000)
             self.assertTrue(cfg["shroud"])
             self.assertEqual(cfg["lineup"][int(reverse)]["bot"],"Learner")
             self.assertEqual(cfg["lineup"][int(reverse)]["waypoint"],6*int(reverse))

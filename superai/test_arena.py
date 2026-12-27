@@ -64,9 +64,9 @@ class ArenaTests(unittest.TestCase):
 
         run_case(1, "finished", "victory", "p2", 600, 1)
         run_case(2, "finished", "victory", "p1", 600, 0)
-        run_case(3, "timeout", "maxFrames reached", None, 50000, 0.5)
-        run_case(6, "timeout", "maxFrames reached", None, 60000, None)
-        run_case(7, "finished", "victory", "p2", 50001, None)
+        run_case(3, "timeout", "maxFrames reached", None, 60000, 0.5)
+        run_case(6, "timeout", "maxFrames reached", None, 50000, None)
+        run_case(7, "finished", "victory", "p2", 60001, None)
         run_case(4, "timeout", "VERA matchSeconds reached", None, 4000, None)
         run_case(5, "forfeit", "Bot failed", "p2", 100, None)
 

@@ -56,7 +56,7 @@ class TestFieldTrial(unittest.TestCase):
             run.return_value = trial
             model = p.OUT/"v0002.bin"
             f.duel.write(trial/"plan.json", dict(fixtures=f.paired_fixtures(476200000),
-                         models={"paired": str(model)}, weights=p.PARENT_SHA,
+                         models={"paired": str(model)}, weights=p.PARENT_SHA, frame_limit=60000,
                          model_hashes={"paired": "candidate"}))
             results = dict(base=dict(wdl=[1,0,11]), paired=dict(wdl=[1,1,10]))
             proof = dict(plan_sha256="digest", results=results, verified_games=23)

@@ -151,8 +151,8 @@ class TeacherTests(unittest.TestCase):
 
     def test_training_room(self):
         cfg = t.config(t.SEED)
-        self.assertEqual(cfg["maxFrames"], 50000)
-        self.assertEqual(t.config(t.SEED, 60000)["maxFrames"], 60000)
+        self.assertEqual(cfg["maxFrames"], 60000)
+        self.assertEqual(t.config(t.SEED, 50000)["maxFrames"], 50000)
         for limit in (128, 55000, 50000.0):
             with self.assertRaises(ValueError):
                 t.config(t.SEED, limit)

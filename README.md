@@ -46,6 +46,21 @@ the C++ policy output with PyTorch. It does not update the model.
 
 ## Start remote Ice self-play and the dashboard
 
+For the latest published checkpoint, run this in CMD after setup. Stop the
+previous trainer at a round boundary before pulling. The launcher checks the
+download, starts the monitor and calibrates CPU concurrency up to 32 workers.
+
+```bat
+git pull --ff-only origin main && Start-Checkpoint.cmd --from v0047 --workers 32 --minutes 480
+```
+
+The first run initializes `runs\ice-remote-v0047` at local round zero with the
+v0047 weights, optimizer, random state and opening book. Repeat the command to
+resume. Elo and the opponent pool are local to this league. New games draw at
+60,000 frames. Older 50,000-frame games retain their original results.
+
+### Continue the v0036 league
+
 After setup with `-Ice`, run this in Command Prompt in the remote PC's `superai` folder.
 If the previous v0030 self-play trainer is running, first run
 `type nul > runs\ice-remote\STOP` from this folder in another Command Prompt.
@@ -64,7 +79,7 @@ alone to reopen the dashboard. Headless builds support monitoring. Replay playba
 requires building the viewer.
 
 Only Iraq learns. Each round contains 32 verified games on standard Ice with
-shroud, full tech, superweapons and a 50,000-frame limit. Round one uses 32
+shroud, full tech, superweapons and a 60,000-frame limit. Round one uses 32
 current-policy mirrors with independent sampling. Subsequent rounds use 16
 mirrors plus 16 games against frozen checkpoints playing eight other countries.
 Each historical opponent plays both starts on one seed. Both current seats
@@ -211,7 +226,7 @@ Run these commands from the **superai** directory. Start with a single round.
 
 The [standalone trainer](superai/ice_start.py) starts with fresh weights and scripted
 openings. Each 14-game PPO round uses native Brutal opponents from all three factions,
-both starting positions, shroud, full tech and superweapons. The frame limit is 50,000.
+both starting positions, shroud, full tech and superweapons. The frame limit is 60,000.
 Game results appear in the console. Inspect `runs\local-ice\league\live.json` for progress
 and `state.json` for completed rounds. A partial batch never updates the model.
 

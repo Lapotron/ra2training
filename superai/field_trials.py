@@ -27,7 +27,7 @@ def load(path):
 
 def _limit(plan):
     # Plans frozen before the shorter game limit had no explicit limit field.
-    limit = plan.get("limit", arena.LEGACY_LIMIT)
+    limit = plan.get("limit", arena.UNVERSIONED_LIMIT)
     if type(limit) is not int or limit not in (arena.FRAME_LIMIT, arena.LEGACY_LIMIT):
         raise ValueError("Unexpected field trial frame limit")
     return limit

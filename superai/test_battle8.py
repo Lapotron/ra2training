@@ -54,7 +54,7 @@ class BattleTests(unittest.TestCase):
                  nativeBrutalVerified=True,timingMode="lockstep",status="finished",winner="p2",
                  stateHash=row["stateHash"],gameTimeFrames=16,seed=123,
                  bots={"p1":"Learner","p2":"native-brutal"})
-        cfg=dict(shroud=True,map="XMP32S8.MAP",maxFrames=50000,bots={"Learner":dict(args=self.seat["args"])})
+        cfg=dict(shroud=True,map="XMP32S8.MAP",maxFrames=60000,bots={"Learner":dict(args=self.seat["args"])})
         (self.root/"duel.json").write_text(json.dumps(cfg))
         for name in ("distress.csv","cash.csv","squad.csv","steps.dat"):
             (self.root/name).write_bytes(b"fixture")

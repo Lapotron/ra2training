@@ -20,7 +20,7 @@ from duel import digest, read_steps, RUNS, write
 
 CAMPAIGN = RUNS / "campaign"
 LIMIT = arena.FRAME_LIMIT
-LEGACY_LIMIT = 60_000
+LEGACY_LIMIT = arena.LEGACY_LIMIT
 CONTROL_ARGS = ("--ore-policy", "--policy-control")
 SQUAD_ARGS = ("--squads", "--contact-guard", "--tank-priority")
 COLUMN_ARGS = ("--squads", "--contact-guard")
@@ -35,7 +35,7 @@ def plan_limit(previous):
     """An absent plan starts a run. Existing unversioned plans used 60,000 frames."""
     if previous is None:
         return LIMIT
-    value = previous.get("limit", LEGACY_LIMIT)
+    value = previous.get("limit", arena.UNVERSIONED_LIMIT)
     if type(value) is not int or value not in (LIMIT, LEGACY_LIMIT):
         raise ValueError("Unsupported league frame limit")
     return value

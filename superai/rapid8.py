@@ -236,7 +236,7 @@ class RapidIce(battle8.BattleIce):
 
 def run(a):
     if (not 1<=a.workers<=match_slots.WORKERS or not 1<=a.rounds<=24 or not 0<a.minutes<=120
-            or arena.FRAME_LIMIT!=50_000 or arena.MAPS["ice"]!=ice_only.ROOM):
+            or arena.FRAME_LIMIT!=60_000 or arena.MAPS["ice"]!=ice_only.ROOM):
         raise ValueError("Invalid local budget or changed Ice rules")
     with (arena.RUNTIME/"campaign.lock").open("a+b") as lock:
         lock.seek(0)

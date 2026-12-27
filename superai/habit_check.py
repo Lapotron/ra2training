@@ -40,7 +40,7 @@ def _csv(data, keys):
         yield row
 
 
-def traces(cash, squad, evidence):
+def traces(cash, squad, evidence, limit=arena.FRAME_LIMIT):
     """Cross-check both raw files and align the tank roster at every observation."""
     for key, data in (("cash", cash), ("squad", squad)):
         require(hashlib.sha256(data).hexdigest() == evidence.get("telemetry", {}).get(key),
@@ -54,7 +54,7 @@ def traces(cash, squad, evidence):
                 min(values[k] for k in metrics if k != "free") >= 0 and
                 values["free"] == values["credits"]-values["committed"], "Inconsistent economy trace")
         snapshots.append(values)
-    require(0 < frames <= 50000 and len(snapshots) == (frames+15)//16, "Incomplete economy trace")
+    require(limit in arena.RECORDED_LIMITS and 0 < frames <= limit and len(snapshots) == (frames+15)//16, "Incomplete economy trace")
     previous = -1
     columns = ("frame", "tank", "core", "ready", "current", "target", "target_type", "in_range")
     for row in _csv(squad, columns):
@@ -144,7 +144,7 @@ def _config(folder, plan, case, mode):
     if mode == "bunker":
         args.extend(("--bunker-log", str(folder/"bunker.csv")))
     return arena._config(player, duel.player("native-brutal", case["side"]), "ice",
-                         seed, case["swap"], 50000)[0]
+                         seed, case["swap"], plan["frame_limit"])[0]
 
 
 def game(root, plan, case, mode, score):
@@ -158,7 +158,7 @@ def game(root, plan, case, mode, score):
     require(all(evidence.get(k) == v for k, v in expected.items())
             and (folder/"verify.log").read_text().strip().endswith(
                 f" final_tick={host['frames']} hash={host['state']}"), "Invalid game receipt")
-    return traces((folder/"cash.csv").read_bytes(), (folder/"squad.csv").read_bytes(), evidence)
+    return traces((folder/"cash.csv").read_bytes(), (folder/"squad.csv").read_bytes(), evidence, plan["frame_limit"])
 
 
 def paired(values):

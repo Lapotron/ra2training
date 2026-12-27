@@ -284,7 +284,7 @@ class PairedIce(battle8.BattleIce):
 
 def budget(rounds,minutes,workers):
     if (not 1<=workers<=match_slots.WORKERS or not 1<=rounds<=128 or not 0<minutes<=480 or
-            arena.FRAME_LIMIT!=50000 or arena.MAPS["ice"]!=ice_only.ROOM):
+            arena.FRAME_LIMIT!=60000 or arena.MAPS["ice"]!=ice_only.ROOM):
         raise ValueError("Invalid budget or Ice rules")
 
 

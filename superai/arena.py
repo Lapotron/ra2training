@@ -18,8 +18,10 @@ RUNNER = ARENA / "dotnet/Arena/bin/Release/net8.0/RaArena.exe"
 HOST = ARENA / "target/release/ra-arena-vera.exe"
 VIEWER = ARENA / "target/fast/ra-arena-viewer.exe"
 PLAYER = RUNTIME / "player.exe"
-FRAME_LIMIT = 50_000
-LEGACY_LIMIT = 60_000
+FRAME_LIMIT = 60_000
+LEGACY_LIMIT = 50_000
+UNVERSIONED_LIMIT = 60_000  # Plans written before limits were recorded.
+RECORDED_LIMITS = (FRAME_LIMIT, LEGACY_LIMIT)
 MAPS = {
     # Retail name, paired starts, public rally cell from RA Arena's guide.
     "ice": ("XMP32S8.MAP", (0, 6), (100, 100)),

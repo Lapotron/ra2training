@@ -59,7 +59,7 @@ class DecisionTrial(unittest.TestCase):
                         self.assertEqual(int(args[args.index("--seed")+1]), g["seed"] ^ 0x39A40DB3)
                     cfg, _ = arena._config(*seats, "ice", g["seed"], g["swap"], arena.FRAME_LIMIT)
                     self.assertTrue(cfg["shroud"] and cfg["shortGame"])
-                    self.assertEqual(cfg["maxFrames"], 50000)
+                    self.assertEqual(cfg["maxFrames"], 60000)
                     self.assertEqual([p["waypoint"] for p in cfg["lineup"]], [6,0])
 
     @staticmethod

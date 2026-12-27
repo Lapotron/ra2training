@@ -128,7 +128,7 @@ def play_phase(root, stage, actor, block, workers):
 
 def run(actor, workers, block, resume):
     if (not 1 <= workers <= match_slots.WORKERS or arena.MAPS["ice"] != ice_only.ROOM
-            or arena.FRAME_LIMIT != 50_000 or actor.name != "frontier-io.exe"
+            or arena.FRAME_LIMIT != 60_000 or actor.name != "frontier-io.exe"
             or actor.parent.parent != arena.RUNTIME/"campaign-io"
             or not re.fullmatch("[a-f0-9]{10}", actor.parent.name)):
         raise ValueError("Expected a local wide actor, standard Ice and 1-32 workers")

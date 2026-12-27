@@ -112,7 +112,8 @@ def report(results, modes, n, *, model_hashes=None):
 def audit_scores(root):
     """Recheck outcomes from original replay receipts independently of optional telemetry."""
     plan=json.loads((root/"plan.json").read_bytes())
-    if plan["frame_limit"]!=50000 or plan.get("mechanics_only") or "base" not in plan["flags"]:
+    limit = plan["frame_limit"]
+    if type(limit) is not int or limit not in arena.RECORDED_LIMITS or plan.get("mechanics_only") or "base" not in plan["flags"]:
         raise ValueError("Only complete matches can be scored")
     results={}
     for mode,flags in plan["flags"].items():
@@ -127,18 +128,18 @@ def audit_scores(root):
             args=cfg["bots"]["Learner"]["args"]
             winner=row.get("winner")
             capped=(row["status"]=="timeout" and row["reason"]=="maxFrames reached" and
-                    h["frames"]==50000 and not winner)
+                    h["frames"]==limit and not winner)
             if (not h["verified_at_return"] or h["fault"] or h["config"]!=duel.digest(folder/"duel.json")
                     or h["verification"]!=duel.digest(folder/"verify.log") or h["replay"]!=duel.digest(arena._replay(folder))
                     or h["actors"]["Learner"]!=plan["actors"][mode]["sha"] or h["state"]!=row["stateHash"]
                     or not (h["seed"]==row["seed"]==cfg["seed"]==scenario["seed"])
-                    or not 0<h["frames"]<=50000 or h["frames"]!=row["gameTimeFrames"]
+                    or not 0<h["frames"]<=limit or h["frames"]!=row["gameTimeFrames"]
                     or not row["nativeBrutalVerified"] or row.get("timingFault") or row.get("faults") or row.get("winners")
                     or winner not in ("p1","p2",None) or not (row["status"]=="finished" or capped)
                     or (one["side"],two["side"])!=(6,scenario["side"])
                     or (one["bot"],two["bot"])!=("Learner","native-brutal")
                     or (one["waypoint"],two["waypoint"])!=seats or cfg["map"]!=ice_only.ROOM[0]
-                    or cfg["crates"] or not cfg["superweapons"] or not cfg["shroud"] or cfg["maxFrames"]!=50000
+                    or cfg["crates"] or not cfg["superweapons"] or not cfg["shroud"] or cfg["maxFrames"]!=limit
                     or cfg["intervalFrames"]!=16 or any(k not in args for k in flags)
                     or duel.digest(args[args.index("--model")+1])!=plan.get("model_hashes",{}).get(mode,plan["weights"])
                     or duel.digest(folder/"sample.book")!=plan["book"]):
@@ -181,7 +182,7 @@ def paired_models(actor, challenger):
             or duel.digest(p.OUT/"v0000.book") != book
             or stats != p.read(challenger.with_suffix(".json"))["metrics"]
             or stats["version"] != version or stats["training_actor"] != p.ACTOR_SHA
-            or stats["frame_limit"] != 50000 or stats["verified_games"] != p.BATCH
+            or stats["frame_limit"] not in arena.RECORDED_LIMITS or stats["verified_games"] != p.BATCH
             or stats["episodes"] != p.BATCH or stats["trajectories"] != 48
             or stats["sha256"] != duel.digest(challenger) or stats["book_sha256"] != book
             or duel.digest(challenger.with_suffix(".book")) != book):
@@ -220,7 +221,7 @@ def _rapid_models(actor,modes,probe,challenger):
 def run(actor,modes,seed,n,workers,offset,libya=False,probe=False,*,challenger=None,deadline=None):
     if (not 1<=workers<=match_slots.WORKERS or not 1<=n<=96 or offset<0 or
             not 1<=seed<=699999999-n or len(set(modes))!=len(modes) or
-            (not probe and ("base" not in modes or len(modes)<2)) or not modes or arena.FRAME_LIMIT!=50000 or
+            (not probe and ("base" not in modes or len(modes)<2)) or not modes or arena.FRAME_LIMIT!=60000 or
             arena.MAPS["ice"]!=ice_only.ROOM):
         raise ValueError("Invalid Ice trial")
     stop=TrialStop(deadline, challenger)

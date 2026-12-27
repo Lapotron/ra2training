@@ -47,7 +47,7 @@ class RapidTests(unittest.TestCase):
         log = self.root / "micro.csv"
         line = b"16,1,0,0,0,0,0,0\n"
         for payload in (line, HEADER+line+line, HEADER+b"32,1,1\n", HEADER+line.replace(b"16",b"17"),
-                        HEADER+line.replace(b"16",b"50000"), HEADER+line.replace(b",1", b",-1"),
+                        HEADER+line.replace(b"16",b"60000"), HEADER+line.replace(b",1", b",-1"),
                         HEADER+b"x"*(256 << 10)):
             log.write_bytes(payload)
             self.assertIsNone(monitor.micro_events(log))

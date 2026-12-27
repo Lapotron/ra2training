@@ -292,6 +292,29 @@ def new_batch(args, state, version, deadline):
         return [item for i in range(size) if (item := pending[i].result()) is not None]
 
 
+# These two sealed trainers changed only their 50k startup guard to 60k.
+# Keep validating the exact old and new code, actor, assets and all other settings.
+_LIMIT_UPGRADES = {
+    "9876c15b29c21e8022811edefe6b321f65d0c4f07ec7ef9665393751fc537b02":
+        "a91fcf7871c1dadc00a89b14f1568c2dfd839be905e27764c4cfade542f8ae90",
+    "5e23899c292caf5d98b7f1aa2088883e53a756811a5ccb6cba827ce1814eb657":
+        "96169e18c92f4818908c0c9f87fcde4bc38902053dffaa6669242257132131fa",
+}
+
+
+def resume_compatible(saved, current):
+    if saved == current:
+        return True
+    if (saved.get("frame_limit") != arena.LEGACY_LIMIT or saved.get("selfplay") is not True
+            or current.get("frame_limit") != arena.FRAME_LIMIT):
+        return False
+    expected = dict(saved, frame_limit=arena.FRAME_LIMIT)
+    for key in ("trainer_sha", "verifier_sha"):
+        if expected.get(key) in _LIMIT_UPGRADES:
+            expected[key] = _LIMIT_UPGRADES[expected[key]]
+    return expected == current
+
+
 def train(args):
     start = time.monotonic()
     deadline = start + args.minutes * 60
@@ -325,8 +348,10 @@ def train(args):
     journal = out / "state.json"
     if args.resume:
         state = json.loads(journal.read_text())
-        if state["settings"] != settings:
+        if not resume_compatible(state["settings"], settings):
             raise ValueError("Run parameters, player, host or assets changed. Start a new run.")
+        # This is persisted only when a completed round commits the journal.
+        state["settings"] = settings
         version = state["version"]
         if digest(policy_path(out, version)) != state["sha256"]:
             raise ValueError("Changed actor export")

@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 from functools import lru_cache
 
+import arena
+
 KEY=r"v[0-9]{4}-[1-9][0-9]{0,9}-[a-f0-9]{8}"
 FILES=("gems.csv","cash.csv","duel.json","verify.log","match/replays/round-1.json",
        "match/results.jsonl","battle-host.json")
@@ -62,7 +64,8 @@ def _check(folder,stamps):
             or proof["replay"]!=digests["match/replays/round-1.json"]
             or proof["actors"]!={"Learner":r["actor"]} or r["score"]!=score
             or cfg["map"]!="XMP32S8.MAP" or cfg["gameMode"]!="yr:battle" or cfg["rules"]!="full"
-            or not cfg["shroud"] or not cfg["superweapons"] or cfg["maxFrames"]!=50000
+            or not cfg["shroud"] or not cfg["superweapons"] or cfg["maxFrames"] not in arena.RECORDED_LIMITS
+            or not 0 < r["frames"] <= cfg["maxFrames"] or (raw["winner"] is None and r["frames"] != cfg["maxFrames"])
             or cfg["lineup"]!=[dict(bot="Learner",side=6,waypoint=wp),
                                dict(bot="native-brutal",side=r["enemy"],waypoint=6-wp)]
             or r["enemy"] not in (0,2,3,4,5,6,7,8,9) or raw["bots"]!={"p1":"Learner","p2":"native-brutal"}

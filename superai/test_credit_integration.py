@@ -135,8 +135,8 @@ class PlannedLimits(unittest.TestCase):
             self.enterContext(patch.object(mod, "player", side_effect=lambda *a, **kw: dict(args=[])))
 
     def test_frame_limit_selection(self):
-        self.assertEqual(arena.FRAME_LIMIT, 50_000)
-        self.assertEqual(pilot.plan_limit(None), 50_000)
+        self.assertEqual(arena.FRAME_LIMIT, 60_000)
+        self.assertEqual(pilot.plan_limit(None), 60_000)
         self.assertEqual(pilot.plan_limit({"games": []}), 60_000)
         self.assertEqual(pilot.plan_limit({"limit": 60_000}), 60_000)
         self.assertEqual(pilot.plan_limit({"limit": 50_000}), 50_000)
@@ -149,10 +149,10 @@ class PlannedLimits(unittest.TestCase):
             pilot.run(self.actor, "pilot", workers=1, credit=True)
         folder = self.root / "league-pilot/pilot"
         plan = pilot.load(folder / "plan.json")
-        self.assertEqual(plan.pop("limit"), 50_000)
+        self.assertEqual(plan.pop("limit"), 60_000)
         self.assertTrue(plan["credit"])
         self.assertTrue(all(g["seed"] // 1000 == 440300 for g in plan["games"]))
-        self.assertEqual(self.launch.call_args.kwargs["frames"], 50_000)
+        self.assertEqual(self.launch.call_args.kwargs["frames"], 60_000)
         # Reconstruct a pre-limit plan. The brand-new check has its own cap.
         pilot.write(folder / "plan.json", plan)
         pilot.write(folder / "result.json", dict(files={
@@ -160,8 +160,8 @@ class PlannedLimits(unittest.TestCase):
         self.launch.reset_mock()
         with self.assertRaises(self.StopBeforeMatch):
             check.run("pilot", workers=1, credit=True)
-        self.assertEqual(pilot.load(folder / "check/plan.json")["limit"], 50_000)
-        self.assertEqual(self.launch.call_args.kwargs["frames"], 50_000)
+        self.assertEqual(pilot.load(folder / "check/plan.json")["limit"], 60_000)
+        self.assertEqual(self.launch.call_args.kwargs["frames"], 60_000)
         for request in self.launch.call_args_list:
             self.assertIn("--ore-policy", request.args[1]["args"])
             self.assertIn("--policy-control", request.args[1]["args"])
@@ -169,7 +169,7 @@ class PlannedLimits(unittest.TestCase):
         self.assertNotIn("limit", pilot.load(folder / "plan.json"))
 
     def test_prospect_complete_and_short_diagnostics(self):
-        for label, full, frames in (("full", True, 50_000), ("opening", False, 12_288)):
+        for label, full, frames in (("full", True, 60_000), ("opening", False, 12_288)):
             with self.assertRaises(self.StopBeforeMatch):
                 prospect.run(self.actor, label, ["base"], workers=1, complete=full)
             plan = pilot.load(self.root / "prospect" / label / "plan.json")

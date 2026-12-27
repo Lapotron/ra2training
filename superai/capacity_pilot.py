@@ -24,7 +24,7 @@ def read_cohort(root, parent):
     """Only sample the original policy. Teacher overrides and student rows are excluded."""
     plan = pilot.load(root / "plan.json")
     league = root == LEAGUE
-    if (plan["version"] != 87 or plan["limit"] != 50000 or
+    if (plan["version"] != 87 or plan["limit"] not in arena.RECORDED_LIMITS or
             any(plan["files"][str(p)] != digest(p) for p in
                 (parent, parent.with_suffix(".pt"), parent.with_suffix(".book")))):
         raise ValueError("Wrong behavior checkpoint or rules")

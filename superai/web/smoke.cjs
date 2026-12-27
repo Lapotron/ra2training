@@ -58,7 +58,7 @@ async function main() {
         await page.locator("#" + tab.toLowerCase() + ".active").waitFor();
         await page.screenshot({ path: path.join(out, tab + ".png") });
       }
-      assert.match(await page.locator("#frame-limit-note").innerText(), /50,000 frames.*60,000-frame/);
+      assert.match(await page.locator("#frame-limit-note").innerText(), /60,000 frames.*50,000-frame/);
       if (await page.locator('button[data-source="highlight"]').count()) {
         await page.selectOption("#map", "ice-north");
         const first = await page.locator("#list tbody tr").filter({hasText:"610065"}).first().innerText();
