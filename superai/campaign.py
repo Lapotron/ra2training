@@ -133,7 +133,7 @@ def screen(state, workers, publish):
 
 def trainer():
     live = read(OUT / "live.json")
-    if live.get("phase") in ("starting", "collecting", "learning"):
+    if live.get("phase") in ("starting", "collecting", "learning", "paused"):
         try:
             p = psutil.Process(live["pid"])
             if p.create_time() <= live["started"] + 2 and "train.py" in p.cmdline():

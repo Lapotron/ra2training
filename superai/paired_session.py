@@ -264,7 +264,7 @@ def run(minutes=480,workers=32,rounds=128,join=None,handoff=None,recover=False):
             raise FileNotFoundError("Initialize a paired checkpoint with paired8.py first")
         if not join:
             live=core.read(core.OUT/"live.json")
-            if live.get("phase") in ("starting","collecting","learning") and psutil.pid_exists(live["pid"]):
+            if live.get("phase") in ("starting","collecting","learning","paused") and psutil.pid_exists(live["pid"]):
                 raise RuntimeError("Paired trainer already running")
         job=Session(core.OUT,minutes,workers,rounds,join)
         if recover:

@@ -86,8 +86,16 @@ local checkpoint is v0000 with the published weights and all 1,044 inherited
 optimizer updates. Opponent history and Elo start fresh. Repeating the command
 resumes `runs\ice-remote-v0047` without changing any earlier league.
 
-Use `type nul > runs\ice-remote-v0047\STOP` to pause after the current round.
-Remove that marker when ready to resume. To upload this league's checkpoints
+On the dashboard's **Training** tab, select the run and click **Pause training**.
+The current round finishes and saves before the next round can start.
+Use **Cancel pause** while waiting or **Resume training** once paused. Leave the
+trainer window open. The original session deadline still applies and the trainer
+keeps its GPU allocation. An older trainer already running during the update
+will save and exit instead. The button explains this before you click.
+
+To exit after the current round from CMD, run
+`type nul > runs\ice-remote-v0047\STOP`. After the trainer exits, remove its
+`STOP` file before relaunching. To upload this league's checkpoints
 separately, use `Sync-Checkpoints.cmd --run ice-remote-v0047` in another window.
 
 New games draw at 60,000 frames. Older 50,000-frame games retain their original results.

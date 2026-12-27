@@ -33,6 +33,7 @@ import formation_replays
 import pilot_replays
 import training_replays
 import ice_highlights
+import pause_control
 
 ROOT = Path(__file__).resolve().parent
 RUNS = ROOT / "runs"
@@ -42,7 +43,7 @@ PUBLIC = {
     "/guide.js": ("guide.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
-ACTIVE = {"starting", "calibrating", "collecting", "learning"}
+ACTIVE = pause_control.ACTIVE
 for asset in ("bootstrap.min.css", "bootstrap.bundle.min.js", "chart.umd.min.js"):
     PUBLIC["/vendor/" + asset] = (
         "vendor/" + asset,
@@ -324,13 +325,13 @@ def progress(folder):
     history = state.get("history", [])
     version = state.get("version", -1)
     sessions = [s for p in sorted(folder.glob("session-*.json")) if (s := read(p))]
-    if live.get("phase") in ACTIVE:
-        try:
-            proc = psutil.Process(live["pid"])
-            if not proc.is_running() or proc.create_time() > live["started"] + 2:
-                live["phase"] = "interrupted"
-        except (psutil.Error, KeyError, TypeError, ValueError, OverflowError):
-            live["phase"] = "interrupted"
+    if live.get("phase") in ACTIVE and not pause_control.running(live):
+        live["phase"] = "interrupted"
+    control = None
+    if (wide or name == "campaign") and folder.is_relative_to(RUNS) and folder.resolve() == folder:
+        control = pause_control.describe(folder, live)
+        if control:
+            control["source"] = TRAINING_PREFIXES.get(name, "training")
     phase = live.get("phase", "complete" if sessions else "idle")
     if session and session["active"] and (session["phase"] == "evaluating" or phase not in ACTIVE):
         # A checkpoint hook can be evaluating while the child file still says learning.
@@ -339,7 +340,7 @@ def progress(folder):
         phase = session["phase"]
     pending = []
     index = live.get("current", version + 1)
-    if phase in ACTIVE or not live and not sessions and not session:
+    if (phase in ACTIVE and phase != "paused") or not live and not sessions and not session:
         for game in (folder / "games").glob(f"{index:04d}-*"):
             cfg = read(game / "duel.json")
             if not cfg or game.stat().st_mtime < live.get("started", 0) - 2:
@@ -415,6 +416,7 @@ def progress(folder):
         **({key: settings.get(key, live.get(key)) for key in
             ("inference", "view_cache", "source_run", "source_version")} if rapid or selfplay else {}),
         phase=phase,
+        control=control,
         pending=pending,
         version=version,
         history=history,
@@ -1119,7 +1121,7 @@ def live_page():
         current = live.get("current")
         version = state.get("version")
         games = []
-        if type(current) is int and phase in ACTIVE:
+        if type(current) is int and phase in ACTIVE and phase != "paused":
             for game in sorted((folder / "games").glob(f"{current:04d}-*")):
                 try:
                     if not (game / "duel.json").is_file() or game.stat().st_mtime < live.get("started", 0) - 2:
@@ -1637,16 +1639,30 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        # Local, deliberate replay launches only. Neither executable paths nor
-        # arbitrary file names are accepted from the browser.
+        # Same-origin actions on a fixed set of runs. The browser never supplies a file path.
+        control = re.fullmatch(
+            rf"/api/training/([a-z0-9-]+)/({pause_control.TOKEN})/(pause|resume)", self.path)
         host = self.headers.get("Host")
         if (
             host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}")
             or self.headers.get("Origin") != "http://" + host
-            or self.headers.get("X-SuperAI") != "watch"
+            or self.headers.get("X-SuperAI") != ("training" if control else "watch")
             or self.headers.get("Content-Length", "0") != "0"
+            or "Transfer-Encoding" in self.headers
         ):
             return self.send_error(403)
+        if control:
+            try:
+                with self.server.stream.lock:
+                    folder = training_root(control[1])
+                    live = json.loads(_unit_file(folder / "live.json", 65536))
+                    pause_control.request(folder, live, control[2], control[3])
+                    self.server.stream.updated = 0
+            except (OSError, KeyError, ValueError, TypeError, AttributeError, RuntimeError):
+                return self.send_error(409, "Training session changed or unavailable")
+            self.send_response(204)
+            self.end_headers()
+            return
         match = re.fullmatch(
             r"/watch/(qualification|transfer|development|challenge)/([0-9]{9,10}-[01])", self.path
         )

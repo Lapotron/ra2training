@@ -21,6 +21,7 @@ import adapt
 import arena
 import decision_credit
 import match_slots
+import pause_control
 import ice_focus
 import ice_only
 import ice_credit
@@ -33,11 +34,14 @@ from v1_cuda import Learner
 class Monitor:
     def __init__(self):
         self.stop = threading.Event()
+        self.paused = threading.Event()
         self.samples = []
 
     def poll(self):
         psutil.cpu_percent()
         while not self.stop.wait(2):
+            if self.paused.is_set():
+                continue
             sample = {"cpu": psutil.cpu_percent(), "free_gib": psutil.virtual_memory().available / 2**30}
             if torch.cuda.is_available():
                 try:
@@ -414,6 +418,7 @@ def train(args):
     monitor = Monitor()
     status = dict(
         pid=os.getpid(),
+        pause_id=uuid.uuid4().hex,
         started=time.time(),
         workers=args.workers,
         side=args.side,
@@ -430,12 +435,16 @@ def train(args):
         status.update(hidden=settings["hidden"], parameters=settings["parameters"])
 
     def publish(phase, current):
+        if phase == "paused":
+            monitor.paused.set()
+        else:
+            monitor.paused.clear()
         write(out / "live.json", dict(status, phase=phase, current=current, updated=time.time()))
 
     publish("starting", version + 1)
     thread = threading.Thread(target=monitor.poll, daemon=True)
     thread.start()
-    rollout_s = learn_s = 0.0
+    rollout_s = learn_s = paused_s = 0.0
     n = frames = decisions = 0
     try:
         if settings.get("experiment") == "remote-ice-v1" and os.environ.get("ICE_INTEL_TUNE") == "1":
@@ -448,6 +457,9 @@ def train(args):
             plan = intel_sim.configure(args, state, deadline, progress)
             status.update(workers=args.workers, rayon_threads=plan.threads)
         for _ in range(args.rounds + int(version < 0)):
+            # The preceding round's model, optimizer and journal have all committed.
+            paused_s += pause_control.wait_at_checkpoint(
+                out, status["pause_id"], deadline, publish, version + 1)
             if (
                 time.monotonic() + 3 >= deadline
                 or shutil.disk_usage(out).free < (20 if args.evolve else 10) * 2**30
@@ -570,8 +582,13 @@ def train(args):
     finally:
         monitor.stop.set()
         thread.join(timeout=4)
-        wall = time.monotonic() - start
+        try:
+            pause_control.clear_marker(out, status["pause_id"])
+        except (OSError, ValueError) as exc:
+            print("Could not clear expired pause request", exc, flush=True)
+        wall = max(1e-6, time.monotonic() - start - paused_s)
         summary = dict(
+            paused_s=paused_s,
             device=str(net.device),
             games=n,
             seconds=wall,

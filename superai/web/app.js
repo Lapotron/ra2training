@@ -939,6 +939,7 @@ function training() {
     calibrating: "Calibrating CPU",
     collecting: "Collecting games",
     learning: "Learning",
+    paused: "Paused",
     interrupted: "Interrupted",
     stopped: "Stopped",
     failed: "Failed",
@@ -1579,6 +1580,49 @@ $("replays").addEventListener("click", async (e) => {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 5000);
 });
+let changingPause = false, pauseError = null;
+function trainingControl() {
+  const c = active?.control, button = $("pause-training");
+  $("training-control").hidden = !c && !active?.wide && active?.name !== "campaign";
+  const state = c?.state || "inactive";
+  const [label, note] = {
+    inactive: ["Pause training", active && !("control" in active) ?
+      "Restart the monitor to enable training controls." : "No active trainer for this run."],
+    running: ["Pause training", c?.legacy ? "Saves and exits after this round. Restart from CMD to resume." :
+      active?.phase === "calibrating" ? "Pauses when calibration finishes." : "Pauses after the next checkpoint."],
+    pending: ["Cancel pause", active?.phase === "calibrating" ? "Waiting for calibration to finish." :
+      "Pause requested. Finishing the current round."],
+    paused: ["Resume training", "Checkpoint saved. The session timer is still running."],
+    resuming: ["Resuming?", "Preparing the next round."],
+    stopping: ["Stopping?", "The trainer will exit at the next safe point."],
+  }[state];
+  button.dataset.state = state;
+  button.disabled = changingPause || !["running", "pending", "paused"].includes(state);
+  $("pause-label").textContent = changingPause ? "Sending?" : label;
+  $("pause-note").textContent = pauseError && pauseError.id === c?.id ? pauseError.text : note;
+}
+$("pause-training").addEventListener("click", async () => {
+  const c = active?.control;
+  if (!c || changingPause || $("pause-training").disabled) return;
+  const action = c.state === "running" ? "pause" : "resume";
+  changingPause = true;
+  pauseError = null;
+  userRun = true;
+  trainingControl();
+  try {
+    const response = await fetch(`/api/training/${c.source}/${c.id}/${action}`, {
+      method: "POST", headers: { "X-SuperAI": "training" }, signal: timeoutSignal(10000)
+    });
+    if (!response.ok) throw new Error();
+    c.state = action === "pause" ? (c.legacy ? "stopping" : "pending") : "resuming";
+  } catch {
+    pauseError = {id:c.id, text:"Could not confirm the request. Refresh to check the trainer."};
+  } finally {
+    changingPause = false;
+    trainingControl();
+    await refresh();
+  }
+});
 function render() {
   const scrolls = ["workers","history","evaluation"].map(id=>
     [id, Array.from($(id).querySelectorAll(".scroll"), e => e.scrollLeft)]);
@@ -1609,6 +1653,7 @@ function render() {
     $("status").textContent = "Start a local run under superai/runs to track its progress.";
     hardware(data.hardware);
   }
+  trainingControl();
   refreshElo();
   gpuResearch(data.gpu_research);
   evaluation();
@@ -1678,6 +1723,7 @@ for (const id of filterIds) {
 }
 $("run").addEventListener("change", () => {
   userRun = true;
+  pauseError = null;
   render();
 });
 $("refresh").addEventListener("click", () => { elo.next = 0; refresh(); });

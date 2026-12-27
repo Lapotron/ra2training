@@ -80,7 +80,15 @@
       </section>
       <div class="tab-content">
         <div id="training" class="tab-pane active" role="tabpanel">
-          <div id="status">Connecting to the trainer. <a href="/live">Open the direct training view</a></div>
+          <div id="training-summary">
+            <div id="status">Connecting to the trainer. <a href="/live">Open the direct training view</a></div>
+            <div id="training-control" hidden>
+              <button type="button" class="command" id="pause-training" aria-describedby="pause-note" disabled>
+                <span aria-hidden="true"></span><span id="pause-label">Pause training</span>
+              </button>
+              <small id="pause-note" role="status"></small>
+            </div>
+          </div>
           <section class="row row-cols-2 row-cols-lg-4 g-3 mb-3" id="metrics"></section>
           <div id="freshness"></div>
           <div class="grid">
