@@ -44,20 +44,53 @@ and the [pinned Python packages](superai/requirements.txt). Omit `-Headless` to 
 The check runs one 512-frame game on standard Ice, verifies the replay and compares
 the C++ policy output with PyTorch. It does not update the model.
 
+## Play against the Iraq model in VERA20K
+
+After setup with `-Ice`, close any running VERA20K game or replay window.
+Double-click `superai\Fight-Ice.cmd` or run it in CMD from the `superai` folder.
+The first launch builds a separate offline client under `runtime\challenge`
+using the pinned sources and checks the player files. The installed game
+and its settings stay unchanged. No training or Hugging Face login is needed.
+
+```bat
+Fight-Ice.cmd
+```
+
+You play Iraq against the v0047 Iraq model on Heck Freezes Over. The match
+starts immediately with $10,000, full tech, superweapons, short game and no
+crates. The AI receives its own shrouded Arena observations every 16 frames.
+A game still undecided at 60,000 frames is a draw. Use
+`Fight-Ice.cmd --side 0 --reverse` to play America and swap starts, or
+`Fight-Ice.cmd --help` to list countries and options.
+
+The game saves the replay, result and controller log in
+`runs\challenges\<match>\`. You can run an invisible 1,024-frame test using
+`Fight-Ice.cmd --smoke 1024 --speed 0`. Test files stay under `runtime\challenge`.
+
 ## Start remote Ice self-play and the dashboard
 
-For the latest published checkpoint, run this in CMD after setup. Stop the
-previous trainer at a round boundary before pulling. The launcher checks the
-download, starts the monitor and calibrates CPU concurrency up to 32 workers.
+### Start from the published v0047 checkpoint
+
+In an existing Git installation with CUDA, stop any active trainer at a
+round boundary. Run this in Command Prompt from the `superai` directory.
 
 ```bat
 git pull --ff-only origin main && Start-Checkpoint.cmd --from v0047 --workers 32 --minutes 480
 ```
 
-The first run initializes `runs\ice-remote-v0047` at local round zero with the
-v0047 weights, optimizer, random state and opening book. Repeat the command to
-resume. Elo and the opponent pool are local to this league. New games draw at
-60,000 frames. Older 50,000-frame games retain their original results.
+The launcher downloads and verifies the [v0047 release](https://huggingface.co/azuss2/ra2-ice-8m/tree/97301fb1bb3fed7d20a32a0a0a73891ec9c70295)
+without requiring a token. It checks the 8M player against a short verified
+game, opens a new dashboard on an available local port and uses the Intel
+tuner described below. Select **Ice Remote Self-play 8M (v0047)**. The first
+local checkpoint is v0000 with the published weights and all 1,044 inherited
+optimizer updates. Opponent history and Elo start fresh. Repeating the command
+resumes `runs\ice-remote-v0047` without changing any earlier league.
+
+Use `type nul > runs\ice-remote-v0047\STOP` to pause after the current round.
+Remove that marker when ready to resume. To upload this league's checkpoints
+separately, use `Sync-Checkpoints.cmd --run ice-remote-v0047` in another window.
+
+New games draw at 60,000 frames. Older 50,000-frame games retain their original results.
 
 ### Continue the v0036 league
 
@@ -131,27 +164,6 @@ software fingerprint. Delete that report while stopped to retest. Compare the
 monitor's **Last batch** collection times and frames per second over several
 full rounds to check sustained performance. You can switch back to
 `Start-SelfPlay.cmd` at any checkpoint.
-
-### Start self-play from the published v0047 checkpoint
-
-In an existing Git installation with CUDA, stop any active trainer at a
-round boundary. Run this in Command Prompt from the `superai` directory.
-
-```bat
-git pull --ff-only origin main && Start-Checkpoint.cmd --from v0047 --workers 32 --minutes 480
-```
-
-The launcher downloads and verifies the [v0047 release](https://huggingface.co/azuss2/ra2-ice-8m/tree/97301fb1bb3fed7d20a32a0a0a73891ec9c70295)
-without requiring a token. It checks the 8M player against a short verified
-game, opens a new dashboard on an available local port and uses the Intel
-tuner described above. Select **Ice Remote Self-play 8M (v0047)**. The first
-local checkpoint is v0000 with the published weights and all 1,044 inherited
-optimizer updates. Opponent history and Elo start fresh. Repeating the command
-resumes `runs\ice-remote-v0047` without changing any earlier league.
-
-Use `type nul > runs\ice-remote-v0047\STOP` to pause after the current round.
-Remove that marker when ready to resume. To upload this league's checkpoints
-separately, use `Sync-Checkpoints.cmd --run ice-remote-v0047` in another window.
 
 ## Sync completed remote checkpoints to Hugging Face
 
