@@ -83,6 +83,40 @@ actor, training code and game assets. Remote checkpoints stay in
 `runs\ice-remote-v0036` on that PC. Any earlier v0030 league stays in `runs\ice-remote`.
 The two histories are independent. Uploading is opt-in.
 
+### Tune simulation for an Intel Windows PC
+
+For the Git v0036 league, run this in Command Prompt from the same `superai`
+folder. If a trainer is active, let it finish first. To pause after its current
+round, run `type nul > runs\ice-remote-v0036\STOP`, wait for the trainer to
+exit, then run `del runs\ice-remote-v0036\STOP`.
+
+```bat
+git pull --ff-only origin main && Start-Intel.cmd --workers 32 --minutes 480
+```
+
+This resumes the same checkpoint and optimizer. The worker count is a ceiling.
+Each learning round still uses all 32 games. Windows chooses core placement.
+The launcher reads the available logical CPUs, physical cores and performance
+classes. On a hybrid CPU it can compare 8, 16, 24 and 32 concurrent
+games with different sizes of the per-game Rayon thread pool.
+
+The first start shows **Calibrating CPU** in the monitor. Each profile uses the
+same 32 short Ice fixtures (1,536 to 4,096 frames each) in temporary folders.
+Timing includes simulation and independent replay verification. Calibration
+counts toward the session time and contributes no training examples or Elo.
+The tuner checks final states, replay bytes and recorded policy trajectories.
+It switches only if a candidate beats the original throughput by at least 5%
+twice, with the confirmation measured in reverse order. With queued games it
+uses recent match lengths to start likely long games earlier. The learner
+still receives each batch in the original fixture order.
+
+The console and `runtime\ice-intel.json` report the timing and selection.
+Later starts reuse the result for the same CPU, affinity, worker ceiling and
+software fingerprint. Delete that report while stopped to retest. Compare the
+monitor's **Last batch** collection times and frames per second over several
+full rounds to check sustained performance. You can switch back to
+`Start-SelfPlay.cmd` at any checkpoint.
+
 ## Sync completed remote checkpoints to Hugging Face
 
 Start a separate Command Prompt in the remote PC's `superai` folder. Leave the

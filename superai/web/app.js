@@ -934,6 +934,7 @@ function training() {
     expired: "Time elapsed",
     complete: "Complete",
     starting: "Starting",
+    calibrating: "Calibrating CPU",
     collecting: "Collecting games",
     learning: "Learning",
     interrupted: "Interrupted",
@@ -983,7 +984,8 @@ function training() {
  <span>${r.version < 0 ? "Demonstrations" : "Checkpoint " + version(r.version)}</span><span class="divider"></span>
  <span>${h.filter((x) => x.stage === "ppo").length}${r.goal && !campaign && !session ? " / " + r.goal : ""} PPO rounds</span>
  ${workerCount ? `<span>${help("slot",fmt(workerCount)+" workers")}</span>` : ""}
- <span>${batch.length ? `${finished} / ${r.batch} matches finished this batch${selfplay ? " · " + batch.filter(g => g.verifying).length + " verifying" : ""}` : `${sec(total)} collecting and learning`}</span></div>` + (campaign ? objective() : modelStatus) + sessionClock(session,data.time);
+ ${r.rayon_threads ? `<span title="Size of each Arena simulation and replay verification thread pool">${fmt(r.rayon_threads)} Rayon threads per game</span>` : ""}
+ <span>${phaseName === "calibrating" ? "Testing short Ice games outside training" : batch.length ? `${finished} / ${r.batch} matches finished this batch${selfplay ? " · " + batch.filter(g => g.verifying).length + " verifying" : ""}` : `${sec(total)} collecting and learning`}</span></div>` + (campaign ? objective() : modelStatus) + sessionClock(session,data.time);
   $("metrics").innerHTML =
     card(
       "games",

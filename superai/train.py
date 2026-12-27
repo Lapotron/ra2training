@@ -181,7 +181,10 @@ def batch_span(args, state, version):
     return count, args.batch * args.ice_blocks
 
 
-def new_batch(args, state, version, deadline):
+def plan_batch(args, state, version, deadline, *, game_root=None):
+    """Prepare all fixtures. A calibration run redirects only the game outputs."""
+    if game_root is None:
+        game_root = args.out / "games"
     teacher = version < 0
     fixed = getattr(args, "fixed", None)
     reader = None
@@ -202,7 +205,7 @@ def new_batch(args, state, version, deadline):
     for i in range(size):
         index = first + i
         seed = args.seed + index + (0 if teacher else 100000)
-        out = args.out / "games" / f"{version + 1:04d}-{i:02d}-{uuid.uuid4().hex[:6]}"
+        out = game_root / f"{version + 1:04d}-{i:02d}-{uuid.uuid4().hex[:6]}"
         script = i % 3
         map_name, swap = ("dune", "ice")[index % 2], bool((index // 2) % 2)
         if not teacher and args.curriculum:
@@ -267,6 +270,14 @@ def new_batch(args, state, version, deadline):
                 deadline,
             )
         )
+    return jobs
+
+
+def new_batch(args, state, version, deadline):
+    jobs = plan_batch(args, state, version, deadline)
+    size = len(jobs)
+    teacher = version < 0
+    fixed = getattr(args, "fixed", None)
     # Ice matches are usually longest. Dispatch them first, then restore the
     # curriculum order so thread completion order cannot affect PPO or the book.
     order = list(range(size))
@@ -402,6 +413,15 @@ def train(args):
     rollout_s = learn_s = 0.0
     n = frames = decisions = 0
     try:
+        if settings.get("experiment") == "remote-ice-v1" and os.environ.get("ICE_INTEL_TUNE") == "1":
+            import intel_sim
+
+            def progress(trial):
+                status.update(workers=trial.workers, rayon_threads=trial.threads)
+                publish("calibrating", version + 1)
+
+            plan = intel_sim.configure(args, state, deadline, progress)
+            status.update(workers=args.workers, rayon_threads=plan.threads)
         for _ in range(args.rounds + int(version < 0)):
             if (
                 time.monotonic() + 3 >= deadline
@@ -472,6 +492,8 @@ def train(args):
                 sha256=digest(path),
                 frame_limit=arena.FRAME_LIMIT,
             )
+            if "rayon_threads" in status:
+                stats["rayon_threads"] = status["rayon_threads"]
             if args.ice_only:
                 stats["ice_only_sha256"] = state["ice_only"]["sha256"]
             if args.evolve:

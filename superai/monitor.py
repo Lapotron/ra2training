@@ -42,7 +42,7 @@ PUBLIC = {
     "/guide.js": ("guide.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
-ACTIVE = {"starting", "collecting", "learning"}
+ACTIVE = {"starting", "calibrating", "collecting", "learning"}
 for asset in ("bootstrap.min.css", "bootstrap.bundle.min.js", "chart.umd.min.js"):
     PUBLIC["/vendor/" + asset] = (
         "vendor/" + asset,
@@ -424,6 +424,7 @@ def progress(folder):
         current=index,
         goal=live.get("goal"),
         workers=live.get("workers"),
+        rayon_threads=live.get("rayon_threads"),
         started=live.get("started"),
         frames=frames,
         sessions=sessions,
