@@ -26,7 +26,7 @@ echo Resuming the saved local Ice league.
 set "MODE=--resume"
 
 :launch
-echo Monitor: http://127.0.0.1:8766/#training
+echo See the monitor window for its local URL.
 start "Ice training monitor" "%PY%" -B monitor.py --open --port 8766
 "%PY%" -B ice_start.py --device cuda %MODE% --workers 14 --rounds 128 --minutes 480 %*
 exit /b %errorlevel%

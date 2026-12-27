@@ -12,6 +12,20 @@ import monitor
 
 
 class WideStatus(unittest.TestCase):
+    def test_windows_denied_port_falls_back_to_loopback(self):
+        with patch.object(monitor, "MonitorServer", side_effect=[PermissionError(10013, "denied"), 42]) as bind, \
+             patch.object(monitor, "HTTPConnection") as client:
+            client.return_value.request.side_effect = ConnectionRefusedError(10061, "refused")
+            self.assertEqual(monitor.bind_monitor(8766, reopen=True), 42)
+            bind.assert_called_with(("127.0.0.1", 0), monitor.Handler)
+            client.return_value.close.assert_called_once()
+
+    def test_existing_monitor_reopens_without_another_listener(self):
+        with patch.object(monitor, "MonitorServer", side_effect=OSError(10048, "busy")) as bind, \
+             patch.object(monitor, "existing_monitor", return_value=True):
+            self.assertIsNone(monitor.bind_monitor(8766, reopen=True))
+            bind.assert_called_once()
+
     def test_direct_view_skips_stream_and_catalog(self):
         with TemporaryDirectory() as path, patch.object(monitor, "RUNS", Path(path).resolve()):
             root = monitor.RUNS / "ice-remote-v0036"

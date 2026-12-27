@@ -1,8 +1,10 @@
 """Local telemetry and verified replay playback. Training runs in a separate process."""
 
 import argparse
+import errno
 import hashlib
 from html import escape
+from http.client import HTTPConnection, HTTPException
 import math
 import re
 from collections import Counter, deque
@@ -16,7 +18,6 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
-import urllib.request
 import webbrowser
 
 import psutil
@@ -1785,6 +1786,38 @@ class MonitorServer(ThreadingHTTPServer):
     allow_reuse_address = False
 
 
+def existing_monitor(port, live):
+    # Only query loopback. Never follow redirects from another service.
+    connection = HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        connection.request("GET", "/live" if live else "/api/status")
+        response = connection.getresponse()
+        if response.status != 200:
+            return False
+        data = response.read(8 << 20)
+        if live:
+            return b"<title>SuperAI | Live Ice training</title>" in data
+        status = json.loads(data)
+        return isinstance(status, dict) and status.get("app") == "SuperAI"
+    except (OSError, HTTPException, ValueError):
+        return False
+    finally:
+        connection.close()
+
+
+def bind_monitor(port, reopen=False, live=False):
+    try:
+        return MonitorServer(("127.0.0.1", port), Handler)
+    except OSError as exc:
+        if not port or (exc.errno not in (errno.EACCES, errno.EADDRINUSE, 10013, 10048)
+                        and getattr(exc, "winerror", None) not in (10013, 10048)):
+            raise
+        if reopen and existing_monitor(port, live):
+            return None
+        print(f"Port {port} unavailable. Requesting a free local port.", flush=True)
+        return MonitorServer(("127.0.0.1", 0), Handler)
+
+
 def main():
     global LOCAL_OUT
     p = argparse.ArgumentParser()
@@ -1794,18 +1827,19 @@ def main():
     p.add_argument("--local-out", type=Path, help="Match the standalone ice_start.py --out directory")
     a = p.parse_args()
     LOCAL_OUT = a.local_out.resolve() if a.local_out else None
-    url = f"http://127.0.0.1:{a.port}/"
-    page = url + ("live" if a.live else "#training")
+    if not 0 <= a.port <= 65535:
+        p.error("Choose port 0 for automatic selection or a port between 1 and 65535.")
     try:
-        server = MonitorServer(("127.0.0.1", a.port), Handler)
-    except OSError:
-        if a.open:
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(url + ("live" if a.live else "api/status"), timeout=5) as r:
-                if (b"SuperAI | Live Ice training" in r.read() if a.live else json.load(r).get("app") == "SuperAI"):
-                    webbrowser.open(page)
-                    return
-        raise
+        server = bind_monitor(a.port, a.open, a.live)
+    except OSError as exc:
+        p.error(f"Could not start a local HTTP listener. {exc}")
+    port = a.port if server is None else server.server_port
+    url = f"http://127.0.0.1:{port}/"
+    page = url + ("live" if a.live else "#training")
+    if server is None:
+        print("Opening existing monitor", page, flush=True)
+        webbrowser.open(page)
+        return
     with server:
         server.viewer = None
         server.viewer_lock = threading.Lock()

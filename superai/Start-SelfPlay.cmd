@@ -14,7 +14,7 @@ if not exist "runs\ice-remote-v0036\state.json" (
     "%PY%" -B ice_start.py --device cuda --check --init "runs\hf-v0036\ice-8m.pt"
     if errorlevel 1 exit /b 1
 )
-echo Ice Remote Self-play 8M from v0036: http://127.0.0.1:8766/#training
+echo Ice Remote Self-play 8M from v0036. See the monitor window for its local URL.
 start "Ice training monitor" "%PY%" -B monitor.py --open --port 8766
 "%PY%" -B remote_selfplay.py %*
 exit /b %errorlevel%
