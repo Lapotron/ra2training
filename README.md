@@ -81,7 +81,46 @@ exits, remove that file and rerun the launcher to resume from the last committed
 round. Only complete rounds update the model. Keep the same installation path,
 actor, training code and game assets. Remote checkpoints stay in
 `runs\ice-remote-v0036` on that PC. Any earlier v0030 league stays in `runs\ice-remote`.
-The two histories are independent. They do not sync to other computers or the model hub.
+The two histories are independent. Uploading is opt-in.
+
+## Sync completed remote checkpoints to Hugging Face
+
+Start a separate Command Prompt in the remote PC's `superai` folder. Leave the
+trainer running. For the Git installation use
+
+```bat
+git pull --ff-only origin main && Sync-Checkpoints.cmd --run ice-remote-v0036
+```
+
+For the standalone v0041 ZIP, extract the [checkpoint sync add-on](https://huggingface.co/azuss2/ra2-ice-8m/resolve/main/remote/Checkpoint-Sync.zip)
+beside `Train.cmd`. From the extracted `superai` folder, run
+`Sync-Checkpoints.cmd --run ice-remote-v0041`. The older v0030 installation uses
+`--run ice-remote`. The watcher can auto-select a single league when you omit
+`--run`. Its first start uses uv to install the Hub client separately from PyTorch.
+
+The destination is **public**. Use a [fine-grained Hugging Face token](https://huggingface.co/settings/tokens)
+with write access to [azuss2/ra2-ice-8m](https://huggingface.co/azuss2/ra2-ice-8m).
+The watcher uses `HF_TOKEN` or a saved Hugging Face login. Otherwise, enter the token
+at the hidden prompt on the training PC. The prompt keeps it in memory for that
+session. Use `--prompt` to override an existing login. Keep tokens out of commands,
+chat, source files and the shared folder.
+
+* The first upload is the latest committed PPO round. With only v0000 the watcher
+  waits for round one. It checks locally every 20 seconds and catches up on later
+  rounds in order, including after a restart. Keep the watcher window open.
+* Each upload puts `ice-8m.pt` (weights, optimizer and RNG), `ice-8m.book` and
+  `checkpoint.json` under `remote/<league>/<run-id>/vNNNN/` and updates the run's
+  `latest.json` in the same commit. The watcher prints the verified URL. Each round
+  adds about 94 MB. The root model and other runs are left alone.
+* Keep `.hf-sync.json` in the league folder. It records the random run ID and
+  last confirmed upload. Ctrl+C in the sync window stops only the watcher. Run
+  the same command again to resume. Network retries do not block training.
+* Use `--dry-run` to check the latest round locally without credentials or an upload,
+  or `--once` to publish pending rounds and exit.
+
+These files can initialize a new training run. Exact league resumption still needs
+the original run directory, opponents, early observations and matching binaries.
+Sync excludes raw journals, machine paths, game assets and replays.
 
 ## Train against native Brutal instead
 
