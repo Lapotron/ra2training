@@ -12,6 +12,35 @@ import monitor
 
 
 class WideStatus(unittest.TestCase):
+    def test_standalone_league_appears_after_monitor_started(self):
+        with TemporaryDirectory() as path, patch.object(monitor, "RUNS", Path(path)):
+            self.assertEqual(monitor.snapshot({})["runs"], [])
+            folder = Path(path) / "local-ice" / "league"
+            folder.mkdir(parents=True)
+            settings = dict(hidden=1536, parameters=7847173, experiment="local-ice-v1")
+            (folder / "state.json").write_text(json.dumps(dict(version=0, settings=settings, history=[])))
+            proc = monitor.psutil.Process()
+            live = dict(pid=proc.pid, started=proc.create_time(), current=1, phase="collecting",
+                        device="cuda", workers=14, batch=14)
+            (folder / "live.json").write_text(json.dumps(live))
+            game = folder / "games/0001-00-abcdef"
+            game.mkdir(parents=True)
+            cfg = dict(map="XMP32S8.MAP", seed=12, lineup=[
+                dict(bot="Learner", side=6, waypoint=0),
+                dict(bot="native-brutal", side=6, waypoint=6)])
+            (game / "duel.json").write_text(json.dumps(cfg))
+            run, = monitor.snapshot({})["runs"]
+            self.assertTrue(run["wide"])
+            self.assertEqual((run["name"],run["phase"],run["batch"]), ("local-ice","collecting",14))
+            self.assertEqual(run["pending"][0]["seed"],12)
+            self.assertEqual(monitor.training_root("training-local"), folder)
+            self.assertEqual(monitor.training_page("training-local", 0)["rows"], [])
+            settings["experiment"] = "other"
+            (folder / "state.json").write_text(json.dumps(dict(version=0, settings=settings, history=[])))
+            self.assertEqual(monitor.snapshot({})["runs"], [])
+            with self.assertRaises(ValueError):
+                monitor.training_root("training-local")
+
     def test_workloads_stay_separate(self):
         with TemporaryDirectory() as path, patch.object(monitor, "RUNS", Path(path)):
             old, new = (Path(path)/name for name in ("campaign", "ice-8m"))

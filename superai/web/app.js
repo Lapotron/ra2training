@@ -74,12 +74,12 @@ let data,
   watchKey = "",
   userRun = false;
 const hasWideRun = () => data.runs.some(r => r.wide);
-const trainingLabels = {"training":"Legacy campaign","training-8m":"Ice 8M",
+const trainingLabels = {"training":"Legacy campaign","training-8m":"Ice 8M","training-local":"Ice vs Brutal 8M",
   "training-battle":"Ice Battle 8M","training-rapid":"Ice Rapid 8M","training-selfplay":"Ice Self-play 8M",
-  "training-pairs":"Ice Paired Self-play 8M","training-map":"Ice Map Memory 8M"};
-const trainingSources = {"ice-8m":"training-8m","ice-battle":"training-battle","ice-rapid":"training-rapid",
-  "ice-selfplay":"training-selfplay","ice-pairs":"training-pairs","ice-map":"training-map"};
-const isSelfplay = source => ["training-selfplay","training-pairs","training-map"].includes(source);
+  "training-pairs":"Ice Paired Self-play 8M","training-map":"Ice Map Memory 8M","training-remote":"Ice Remote Self-play 8M"};
+const trainingSources = {"ice-8m":"training-8m","local-ice":"training-local","ice-battle":"training-battle","ice-rapid":"training-rapid",
+  "ice-selfplay":"training-selfplay","ice-pairs":"training-pairs","ice-map":"training-map","ice-remote":"training-remote"};
+const isSelfplay = source => ["training-selfplay","training-pairs","training-map","training-remote"].includes(source);
 const wideName = run => trainingLabels[trainingSources[run.name]] || "Ice 8M";
 Chart.defaults.color = "#b7bbae";
 Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif';
@@ -763,7 +763,7 @@ function showElo(report) {
 }
 async function refreshElo(force = false) {
   const panel = $("ice-elo");
-  panel.hidden = !["ice-pairs","ice-map"].includes(active?.name);
+  panel.hidden = !["ice-pairs","ice-map","ice-remote"].includes(active?.name);
   if (panel.hidden || document.hidden || !$("training").classList.contains("active") || elo.loading) return;
   const current = active.version, branch = active.name;
   if (!force && elo.branch === branch && elo.version === current && Date.now() < elo.next) return;
@@ -905,7 +905,7 @@ function training() {
   const campaign = r.name === "campaign" && data.campaign;
   const v = r.name === "ice-v2" && data.v2;
   const selfplay = isSelfplay(trainingSources[r.name]);
-  const paired = ["ice-pairs","ice-map"].includes(r.name);
+  const paired = ["ice-pairs","ice-map","ice-remote"].includes(r.name);
   const session = paired && r.session8h;
   const winsTitle = selfplay ? "Self-play wins" : "Ice wins";
   const iceSeries = Boolean(campaign || v || r.wide);
@@ -963,7 +963,7 @@ function training() {
   const modelStatus = r.wide ? `<div class="objective">
     <b>${wideName(r)} · GRU ${fmt(r.hidden)}</b><span>${fmt(r.parameters)} parameters</span>
     <span>${fmt(sum(iceStats,"ice_games"))} standard Ice games · ${fmt(sum(h,"steps"))} decisions</span>
-    ${selfplay ? `<span>Self-play only · Brutal evaluated separately</span>
+    ${selfplay ? `<span>${r.name === "ice-remote" ? "Self-play from v0030 · Elo starts after round 2" : "Self-play only · Brutal evaluated separately"}</span>
       ${r.name === "ice-map" ? "<span>16 games with memory · 16 without per round</span>" : ""}
       ${["ice-rapid","ice-selfplay","ice-pairs"].includes(r.source_run) && Number.isInteger(r.source_version) ?
         `<span>From ${trainingLabels[trainingSources[r.source_run]]} ${version(r.source_version)}</span>` : ""}`
@@ -1451,7 +1451,7 @@ function replays(force = false) {
   }
   const hasTech = rows.some(r => r.tech?.length);
   const hasMicro = roundMode && roundSource === "training-rapid";
-  const pairedStyles = roundMode && ["training-pairs","training-map"].includes(roundSource);
+  const pairedStyles = roundMode && ["training-pairs","training-map","training-remote"].includes(roundSource);
   techFilter.hidden = !hasTech;
   if (!hasTech) techFilter.value = "";
   techNote.hidden = fieldMode || !hasTech;

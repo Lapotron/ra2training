@@ -166,7 +166,13 @@ def miner_events(path):
 
 MICRO_FIELDS = ("infested", "repair", "isolate", "finish", "drone", "capture", "control")
 MICRO_HEADER = ("frame," + ",".join(MICRO_FIELDS)).encode("ascii")
-WIDE_RUNS = ("ice-8m", "ice-battle", "ice-rapid", *training_replays.SELFPLAY_RUNS)
+WIDE_RUNS = ("ice-8m", "ice-battle", "ice-rapid", "local-ice", *training_replays.SELFPLAY_RUNS)
+LOCAL_OUT = None
+
+
+def local_league():
+    # Only the operator can select a different --out. HTTP requests use a fixed ID.
+    return (LOCAL_OUT or RUNS / "local-ice") / "league"
 
 
 def _parse_micro(data):
@@ -305,7 +311,9 @@ def progress(folder):
     settings = state.get("settings", {})
     hidden = settings.get("hidden", live.get("hidden"))
     parameters = settings.get("parameters", live.get("parameters"))
-    wide = folder.name in WIDE_RUNS and (hidden, parameters) == (1536, 7847173)
+    local = folder == local_league() and settings.get("experiment") == "local-ice-v1"
+    name = "local-ice" if local else folder.name
+    wide = name in WIDE_RUNS and (hidden, parameters) == (1536, 7847173)
     rapid = folder.name == "ice-rapid"
     selfplay = folder.name in training_replays.SELFPLAY_RUNS
     session = _paired_session(folder) if folder.name == "ice-pairs" else None
@@ -396,7 +404,7 @@ def progress(folder):
             except OSError:
                 pass
     return dict(
-        name=folder.name,
+        name=name,
         hidden=hidden,
         parameters=parameters,
         wide=wide,
@@ -1087,9 +1095,14 @@ def archive_status():
 
 def snapshot(archive=None):
     runs = []
+    local = local_league()
+    if (local / "state.json").is_file() and local.resolve() == local:
+        standalone = progress(local)
+        if standalone["name"] == "local-ice" and standalone["wide"]:
+            runs.append(standalone)
     if RUNS.is_dir():
         for folder in sorted(RUNS.iterdir()):
-            if folder.name == "ice-v2":
+            if folder.name in ("ice-v2", "local-ice") or folder == local:
                 continue
             if (folder / "state.json").exists() or (folder / "live.json").exists():
                 runs.append(progress(folder))
@@ -1215,7 +1228,8 @@ def _unit_preflight(folder):
 
 TRAINING_RUNS = {"training": "campaign", "training-8m": "ice-8m", "training-battle": "ice-battle",
                  "training-rapid": "ice-rapid", "training-selfplay": "ice-selfplay",
-                  "training-pairs": "ice-pairs", "training-map":"ice-map"}
+                  "training-pairs": "ice-pairs", "training-map":"ice-map", "training-local":"local-ice",
+                  "training-remote": "ice-remote"}
 TRAINING_PREFIXES = {folder: source for source, folder in TRAINING_RUNS.items() if folder in WIDE_RUNS}
 
 
@@ -1223,11 +1237,13 @@ def training_root(source):
     """Resolve allowlisted replay collections only, never a request-supplied path."""
     if source not in TRAINING_RUNS:
         raise ValueError("Unknown training collection")
-    root = RUNS / TRAINING_RUNS[source]
+    root = local_league() if source == "training-local" else RUNS / TRAINING_RUNS[source]
     if root.resolve() != root:
         raise ValueError("Redirected training collection")
-    if root.name in WIDE_RUNS:
+    if TRAINING_RUNS[source] in WIDE_RUNS:
         settings = json.loads(_unit_file(root/"state.json", 16 << 20))["settings"]
+        if source == "training-local" and settings.get("experiment") != "local-ice-v1":
+            raise ValueError("Unexpected local Ice experiment")
         if settings["hidden"] != 1536 or settings["parameters"] != 7847173:
             raise ValueError("Training architecture changed")
     return root
@@ -1644,13 +1660,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/status":
             body, kind = self.server.stream.get(), "application/json"
-        elif path in ("/api/ice-pairs/elo", "/api/ice-map/elo"):
+        elif path in ("/api/ice-pairs/elo", "/api/ice-map/elo", "/api/ice-remote/elo"):
             # Rebuilding from new receipts should never block the live status stream.
             if not _ELO_LOCK.acquire(blocking=False):
                 return self.send_error(429)
             try:
                 import ice_elo
-                stats = ice_elo.snapshot(training_root("training-map" if path=="/api/ice-map/elo" else "training-pairs"))
+                stats = ice_elo.snapshot(training_root(TRAINING_PREFIXES[path.split("/")[2]]))
                 if not isinstance(stats, dict) or not isinstance(stats.get("rows"), list):
                     raise ValueError("Invalid Elo report")
                 body = json.dumps(stats, allow_nan=False, separators=(",", ":")).encode("utf-8")
@@ -1710,10 +1726,13 @@ class MonitorServer(ThreadingHTTPServer):
 
 
 def main():
+    global LOCAL_OUT
     p = argparse.ArgumentParser()
     p.add_argument("--port", type=int, default=8766)
     p.add_argument("--open", action="store_true")
+    p.add_argument("--local-out", type=Path, help="Match the standalone ice_start.py --out directory")
     a = p.parse_args()
+    LOCAL_OUT = a.local_out.resolve() if a.local_out else None
     url = f"http://127.0.0.1:{a.port}/"
     try:
         server = MonitorServer(("127.0.0.1", a.port), Handler)

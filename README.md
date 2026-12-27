@@ -44,7 +44,65 @@ and the [pinned Python packages](superai/requirements.txt). Omit `-Headless` to 
 The check runs one 512-frame game on standard Ice, verifies the replay and compares
 the C++ policy output with PyTorch. It does not update the model.
 
-## Train on standard Ice
+## Start remote Ice self-play and the dashboard
+
+After setup with `-Ice`, run this in Command Prompt in the remote PC's `superai` folder.
+
+```bat
+Start-SelfPlay.cmd --workers 16 --minutes 480
+```
+
+The launcher verifies or downloads the [published v0030 model and opening book](https://huggingface.co/azuss2/ra2-ice-8m/tree/ba6c813689813e9c9662345118dad5f9c9afb200).
+On the first run it checks CUDA and the game installation before starting a new
+league at v0000 with the published weights and optimizer. It opens the
+[dashboard](http://127.0.0.1:8766/#training) on that machine. Select **Ice Remote
+Self-play 8M**. Keep the PC awake and leave both windows open. Use `Monitor.cmd`
+alone to reopen the dashboard. Headless builds support monitoring. Replay playback
+requires building the viewer.
+
+Only Iraq learns. Each round contains 32 verified games on standard Ice with
+shroud, full tech, superweapons and a 50,000-frame limit. Round one uses 32
+current-policy mirrors with independent sampling. Subsequent rounds use 16
+mirrors plus 16 games against frozen checkpoints playing eight other countries.
+Each historical opponent plays both starts on one seed. Both current seats
+contribute to PPO in mirrors. Frozen seats never contribute training targets.
+Elo uses the completed historical pairs starting in round two. These ratings
+are local to this league and do not measure win rates against Brutal.
+
+Use 1 to 32 workers. Each invocation allows up to eight hours or 128 rounds.
+Game simulation runs on the CPU and the learner uses CUDA. Keep at least 21 GiB
+free for checkpoints and replays. For a graceful stop in another Command Prompt
+in the same directory, run `type nul > runs\ice-remote\STOP`. After the trainer
+exits, remove that file and rerun the launcher to resume from the last committed
+round. Only complete rounds update the model. Keep the same installation path,
+actor, training code and game assets. Remote checkpoints stay in
+`runs\ice-remote` on that PC. They do not sync to other computers or the model hub.
+
+## Train against native Brutal instead
+
+After setup with `-Ice`, run this in Command Prompt from the `superai` directory.
+
+```bat
+Start-Ice.cmd
+```
+
+On the first run, the launcher reuses or downloads the [v0030 checkpoint and
+opening book](https://huggingface.co/azuss2/ra2-ice-8m/tree/ba6c813689813e9c9662345118dad5f9c9afb200),
+checks both SHA-256 hashes and tests the model on CUDA. It opens the
+[training dashboard](http://127.0.0.1:8766/#training) in a separate process
+and starts **Ice vs Brutal 8M**. Keep the trainer and monitor windows open.
+The dashboard also works with a headless setup. Watching a replay requires the viewer.
+
+The default budget is 14 simultaneous games, up to 128 rounds or eight hours.
+For a shorter run use `Start-Ice.cmd --workers 4 --rounds 1 --minutes 90`.
+Rerunning the launcher resumes the saved standalone league in
+`runs\local-ice\league`. This includes runs previously started from scratch in that
+folder. It never replaces an existing league with the published model.
+If training is already running, use `Monitor.cmd` alone. For a custom trainer
+output such as `--out runs\from-v0030`, start a separate dashboard with
+`.venv\Scripts\python.exe monitor.py --open --local-out runs\from-v0030 --port 8767`.
+
+## Train on standard Ice from scratch
 
 Run these commands from the **superai** directory. Start with a single round.
 
