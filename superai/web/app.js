@@ -650,7 +650,31 @@ function matchupStyles(row) {
   const style = {standard:"Standard", bunker:"Bunker", cover:"Cover", tech:"Tech"};
   return row.style && row.enemy_style ? esc(style[row.style]) + " vs " + esc(style[row.enemy_style]) : "—";
 }
-function currentGames(batch, finished, scheduled, workers) {
+function poolPanel(pool) {
+  if (!pool) return "";
+  const pcs = Object.entries(pool.workers).sort(([a,x],[b,y]) => y.done-x.done || a.localeCompare(b));
+  const rows = pcs.map(([name,n]) => [
+    esc(name), fmt(n.leased), fmt(n.verifying), `<b class="green">${fmt(n.done)}</b>`
+  ]);
+  return `<section class="panel mb-3">
+    <div class="section flex-wrap"><h2>Ice training pool</h2>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <small>Round ${fmt(pool.round)} &middot; Updated ${stamp(pool.updated)}</small>
+        ${pool.stale ? pill("Update overdue","gold") : pill("Collecting")}
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      ${pill(fmt(pool.pending) + " pending","gold")}${pill(fmt(pool.leased) + " leased","blue")}
+      ${pill(fmt(pool.verifying) + " verifying","gold")}${pill(fmt(pool.done) + " / " + fmt(pool.total) + " done")}
+    </div>
+    ${bar(100 * pool.done / pool.total, "green")}
+    <p class="mt-2">${pool.stale ? "No recent update from the coordinator. Counts show the last report."
+      : "Each leased game is assigned to one PC. A game counts as done after the coordinator accepts it."}</p>
+    ${rows.length ? table(["PC","Leased","Verifying","Done"],rows) : '<small>Waiting for a PC to claim a game.</small>'}
+  </section>`;
+}
+
+function currentGames(batch, finished, scheduled, workers, pooled = false) {
   const sampled = batch.some(g => g.observed);
   const incidents = batch.some(g => g.miner_events);
   const columns = ["Slot", "Map", "Opponent", "Result", "Decisions", "Seed"];
@@ -677,11 +701,11 @@ function currentGames(batch, finished, scheduled, workers) {
       ] : [slot,...Array(12).fill("—")]))}` : "";
   const verifying = batch.filter(g => g.verifying).length;
   const playing = batch.length - finished - verifying;
-  return `<section class="panel live-games"><div class="section"><h2>Current games</h2>
-    <div class="d-flex flex-wrap gap-2">${pill(playing + " playing" + (workers ? " · " + workers + " workers" : ""),"blue")}
+  return `<section class="panel live-games"><div class="section"><h2>${pooled ? "Game records on this PC" : "Current games"}</h2>
+    ${pooled ? "" : `<div class="d-flex flex-wrap gap-2">${pill(playing + " playing" + (workers ? " · " + workers + " workers" : ""),"blue")}
     ${verifying ? pill(verifying + " verifying","gold") : ""}
-    ${pill(Math.max(0,scheduled-batch.length) + " queued","gold")}${pill(finished + " / " + scheduled + " finished", "accent")}</div></div>
-    ${bar((finished * 100) / scheduled, "accent")}
+    ${pill(Math.max(0,scheduled-batch.length) + " queued","gold")}${pill(finished + " / " + scheduled + " finished", "accent")}</div>`}</div>
+    ${pooled ? "" : bar((finished * 100) / scheduled, "accent")}
     ${incidents ? '<p class="mt-2">Alerts and orders accumulate per game. Injured miners show the latest count. An escort order does not confirm a rescue.</p>' : ""}
     ${table(columns,rows)}${microSummary(batch)}${summary}</section>`;
 }
@@ -1009,7 +1033,7 @@ function training() {
         `<span>From ${trainingLabels[trainingSources[r.source_run]]} ${version(r.source_version)}</span>` : ""}`
       : "<span>Training results only</span>"}${r.name === "ice-battle" ? "<span>From Ice 8M v0003 · Tank and miner protection</span>" :
       r.name === "ice-rapid" ? rapidStatus(r) : ""}</div>` : "";
-  const workerCount = r.wide ? r.workers : campaign?.workers;
+  const workerCount = r.pool ? null : r.wide ? r.workers : campaign?.workers;
   $("status").innerHTML = v ? iceStatus(v) :
     `<div class="status">${pill(phase, color)}<b>${side}</b><span class="divider"></span>
  ${campaign && hasWideRun() ? '<b>Legacy campaign · GRU 256</b>' : ""}
@@ -1017,7 +1041,7 @@ function training() {
  <span>${h.filter((x) => x.stage === "ppo").length}${r.goal && !campaign && !session ? " / " + r.goal : ""} PPO rounds</span>
  ${workerCount ? `<span>${help("slot",fmt(workerCount)+" workers")}</span>` : ""}
  ${r.rayon_threads ? `<span title="Size of each Arena simulation and replay verification thread pool">${fmt(r.rayon_threads)} Rayon threads per game</span>` : ""}
- <span>${phaseName === "calibrating" ? "Testing short Ice games outside training" : batch.length ? `${finished} / ${r.batch} matches finished this batch${selfplay ? " · " + batch.filter(g => g.verifying).length + " verifying" : ""}` : `${sec(total)} collecting and learning`}</span></div>` + (campaign ? objective() : modelStatus) + sessionClock(session,data.time);
+ <span>${r.pool ? `${r.pool.done} / ${r.pool.total} accepted &middot; ${r.pool.stale ? "Update overdue" : r.pool.verifying + " verifying"}` : phaseName === "calibrating" ? "Testing short Ice games outside training" : batch.length ? `${finished} / ${r.batch} matches finished this batch${selfplay ? " · " + batch.filter(g => g.verifying).length + " verifying" : ""}` : `${sec(total)} collecting and learning`}</span></div>` + (campaign ? objective() : modelStatus) + sessionClock(session,data.time);
   $("metrics").innerHTML =
     card(
       "games",
@@ -1068,15 +1092,15 @@ function training() {
   plot(h);
   hardware(samples);
   $("ice-detail").innerHTML = v ? iceDetails(h, v) : selfplay ? sessionComparison(session) + selfplayDetails(h,paired) : "";
-  $("workers").innerHTML = v && batch.length
+  $("workers").innerHTML = poolPanel(r.pool) + (v && batch.length
     ? `<section class="panel"><div class="section"><h2>Current games</h2>${pill(batch.length + " active")}</div>
        ${table(["Map", "Match", "Seed", "Decisions", "Elapsed", "Stage"], batch.map(g => [
          esc(g.map), esc(g.lineup), fmt(g.seed), fmt(g.steps), sec(Math.max(0, data.time - g.started)),
          g.verifying ? "Replay verification" : "Simulation",
        ]))}</section>`
     : batch.length
-    ? currentGames(batch, finished, r.batch, r.workers)
-    : "";
+    ? currentGames(batch, finished, r.batch, r.workers, !!r.pool)
+    : "");
   const b = r.benchmark;
   const precision = precisionPanel(v?.benchmark);
   $("speed").innerHTML = total

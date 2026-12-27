@@ -144,9 +144,7 @@ the student lost at 19,281. This panel is too small to estimate general strength
 It shows why we require paired game outcomes before accepting new advice.
 
 Both experiments are offline. Neither modifies an active league or uploads
-weights. The next useful test is to compare production alternatives from the
-same position under the same budget and use the subsequent outcomes to decide
-when advice is justified. Keep unfamiliar seeds and later rounds for evaluation.
+weights. The following study tests one production choice in matched games.
 
 ### Reproduce locally
 
@@ -162,4 +160,84 @@ actor and game data. Experiment players stay separate from the replay launcher.
 .venv\Scripts\python.exe -B value_replay.py --first 34 --last 46 --ridge 0.1
 .venv\Scripts\python.exe -B composition_study.py --fit 25 32 --test 34 47
 .venv\Scripts\python.exe -B composition_study.py --fit 40 47 --arena --seed 361508271 --workers 12
+```
+
+## Does buying a Flak Track earlier improve match outcomes?
+
+**We kept the original player.** Neither purchase order produced a win in
+34 verified pairs against native Brutal. Only three pairs changed the result.
+There was too little evidence to learn when to substitute a Flak Track.
+
+The experiment borrows the idea of comparing actions through simulation from
+[Rollout Sampling Approximate Policy Iteration](https://arxiv.org/abs/0805.2027).
+We used a fixed schedule of six seeds, both starts and America, Iraq and Yuri
+on standard Ice. In each pair, the same greedy v0047 Iraq player played two
+games from the beginning. The [probe](purchase_probe.py) waited until both
+vehicles were affordable and the base was secure. The minimum tank count
+alternated between two and three by seed. One game ordered a Rhino and the
+other ordered a Flak Track at that point. The player then resumed normal play.
+
+All 72 replays passed Arena verification. Two of the 36 pairs never offered
+an eligible purchase. The [analyzer](purchase_study.py) checked the remaining
+pairs for identical starting conditions, commands and state hashes through
+the decision frame, with matching player observations. It required exactly
+one changed production order on the next tick and confirmed each vehicle
+entered production. Snapshots 3,072 frames later are descriptive. Only final
+scores can teach a preference, with a draw worth half a point.
+
+| Sample | Pairs | Rhino W/D/L | Flak Track W/D/L |
+| --- | ---: | ---: | ---: |
+| First four seeds | 23 | 0/1/22 | 0/1/22 |
+| Last two seeds, reserved for evaluation | 11 | 0/0/11 | 0/1/10 |
+| All admitted pairs | 34 | 0/1/33 | 0/2/32 |
+
+The Flak Track improved two results, worsened one and tied 31. Only two
+training seeds contained a score difference. The [preference model](paired_outcomes.py)
+requires at least three such seeds, so it abstained on all 11 reserved pairs.
+Its default Rhino choice lost all 11. No model or opening book was promoted.
+
+### Economy and technology
+
+We counted a milestone once per game if the learner's `cash.csv` showed
+that inventory at any observation. The 68 games in the admitted pairs
+shared many early observations. They represent 34 matched comparisons.
+
+| Games | Three or more miners | Radar | Battle Lab | Industrial Plant |
+| --- | ---: | ---: | ---: | ---: |
+| Rhino first, 34 | 0 | 0 | 0 | 0 |
+| Flak Track first, 34 | 0 | 0 | 0 | 0 |
+| Separate self-play pool pilot, 32 | 30 | 26 | 16 | 3 |
+
+The separate pilot was the first round of a disposable pool run starting
+from v0047. It sampled actions and mixed standard, cover, technology and
+bunker openings. Its opponents also differed. This comparison cannot
+attribute the economy gap to sampling, openings or opponent pressure alone.
+
+In the 68 Brutal games, the model made 8,995 new economy decisions while
+it had exactly two miners and at least two tanks. It selected the default
+plan 8,677 times, growth 318 times and technology **zero** times. Each
+decision lasts eight callbacks. Counting all qualifying 16-frame observations
+instead gives 69,195 default, 2,515 growth and zero technology. The controller
+can override these preferences. A useful next test would hold the opponents,
+seeds, starts and opening fixed while changing the economy decision alone.
+
+### Reproduce the paired purchase study
+
+From `superai` on a configured Windows Ice installation, run the following
+command to build a separate probe and play all 72 games. It uses the published
+v0047 model and the local Arena installation. It leaves the training league
+unchanged.
+
+```bat
+.venv\Scripts\python.exe -B -u purchase_study.py --seed 476981521 --seeds 6 --workers 12
+```
+
+To recheck an existing panel without playing, replace `pairs-ID` with the
+folder printed by the collector. Keep the original probe, policy, book and
+game files in place. The command rebuilds `pairs.json` and `report.json`.
+The report includes excluded fixtures, the two seed groups and economy
+counts for both purchases.
+
+```bat
+.venv\Scripts\python.exe -B purchase_study.py --analyze runtime\purchase-lab\pairs-ID
 ```

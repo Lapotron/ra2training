@@ -59,15 +59,42 @@ Fight-Ice.cmd
 You play Iraq against the v0047 Iraq model on Heck Freezes Over. The match
 starts immediately with $10,000, full tech, superweapons, short game and no
 crates. The AI receives its own shrouded Arena observations every 16 frames.
-A game still undecided at 60,000 frames is a draw. Use
-`Fight-Ice.cmd --side 0 --reverse` to play America and swap starts, or
-`Fight-Ice.cmd --help` to list countries and options.
+Human matches have **no frame limit** by default. Use `Fight-Ice.cmd --timed`
+to opt into a 60,000-frame draw. Use `Fight-Ice.cmd --side 0 --reverse` to play
+America and swap starts, or `Fight-Ice.cmd --help` to list countries and options.
+To challenge the last complete tactical round on the training PC, use
+`Fight-Ice.cmd --latest`. Use `--latest v0047` for the separate v0047 training
+league, or `--pool` for a network already synced to a contributor.
+
+### Continue a challenge that reached the time limit
+
+Double-click `superai\Resume-Ice.cmd` to continue the most recent timed draw.
+To choose an older game, run `Fight-Ice.cmd --resume MATCH` from `superai`.
+Replace `MATCH` with the folder name under `runs\challenges` or its full quoted path.
+Keep the original result, map, spawn settings, replay and model files.
+
+The console reports progress while the client reconstructs the game offscreen.
+The controller observes the original battle again to rebuild its memory.
+The engine checks the original simulation hashes and verifies the forced exit
+on a copy. Once the window opens, you control your original side just before
+that exit. Play continues without a time limit in a new folder. The original
+draw stays in the match history. This requires an intact timed challenge replay
+with a recorded pre-exit hash. It cannot recover a crash or a normal defeat.
 
 The game saves the replay, result and controller log in
 `runs\challenges\<match>\`. You can run an invisible 1,024-frame test using
 `Fight-Ice.cmd --smoke 1024 --speed 0`. Test files stay under `runtime\challenge`.
 
 ## Start remote Ice self-play and the dashboard
+
+### Contribute games over a private ZeroTier network
+
+See [Run a private training pool](superai/POOL.md) for setup and recovery.
+One CUDA machine owns the 8M checkpoint. Other Windows PCs fetch the current
+and historical networks and simulate self-play. The coordinator checks each
+returned game and updates only after the entire 32-game round passes.
+The training dashboard shows contributions per PC. On a contributor, use
+`Fight-Ice.cmd --pool` to play the last network synced to that computer.
 
 ### Try the tactical player on a separate branch
 
@@ -107,7 +134,7 @@ To exit after the current round from CMD, run
 `STOP` file before relaunching. To upload this league's checkpoints
 separately, use `Sync-Checkpoints.cmd --run ice-remote-v0047` in another window.
 
-New games draw at 60,000 frames. Older 50,000-frame games retain their original results.
+New training games draw at 60,000 frames. Older 50,000-frame games retain their original results.
 
 ### Speed up full replay checks on this PC
 

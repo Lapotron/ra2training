@@ -22,7 +22,7 @@ STAMP = BASE / "built.txt"
 
 def fingerprint():
     h = hashlib.sha256(REV.encode())
-    for name in ("build.py", "opponent.rs", "Challenge.cs"):
+    for name in ("build.py", "opponent.rs", "restore.rs", "Challenge.cs"):
         h.update((HERE / name).read_bytes())
     return h.hexdigest()
 
@@ -86,8 +86,13 @@ def rust():
     if not (host / "opponent.rs").exists() or (host / "opponent.rs").read_bytes() != opponent:
         (host / "opponent.rs").write_bytes(opponent)
     tick = VERA / "src/app/match_runtime/sim_tick_driver.rs"
+    recovery = tick.with_name("ice_restore.rs")
+    if not recovery.exists() or recovery.read_bytes() != (HERE / "restore.rs").read_bytes():
+        shutil.copyfile(HERE / "restore.rs", recovery)
     marker = "    let resuming = resume != FrameResume::None;"
-    overlay(tick, [(marker, marker + """
+    overlay(tick, [("fn advance_one_simulation_frame(",
+                    '#[path = "ice_restore.rs"]\nmod ice_restore;\n\nfn advance_one_simulation_frame('),
+                   (marker, marker + """
     if !resuming && !replaying && tick_lane == TickLane::Ordinary
         && state.match_state.live_network.is_none()
         && state.match_state.session_mode() == SessionMode::Skirmish
@@ -96,7 +101,30 @@ def rust():
         let host = &mut state.match_state.sim_runtime;
         let generation = host.scenario_generation();
         if let Some((rt, _)) = host.tick_parts() {
-            if !ra_arena_vera::opponent::tick(generation, &mut rt.simulation, &rt.resources.rules) {
+            if rt.simulation.session().tick() == 0
+                && let Ok(sha) = std::env::var("ICE_RESUME_SHA")
+            {
+                let restored = ice_restore::recover(rt, generation,
+                    state.match_state.map_meta.source(), state.match_state.map_meta.hash(), &sha)
+                    .and_then(|prefix| {
+                        let log = state.match_state.match_diagnostics.get_or_begin_replay(rt)
+                            .ok_or_else(|| anyhow::anyhow!("Replay recorder unavailable"))?;
+                        *log = prefix;
+                        Ok(())
+                    });
+                if let Err(error) = restored {
+                    let message = format!("Recovery failed: {error:#}");
+                    let _ = std::fs::write("restore-progress.txt", &message);
+                    state.external_launch.fail(message);
+                    state.external_launch.request_leave_at_frame(0, false);
+                    return false;
+                }
+                if std::env::var_os("ICE_TEST_MATCH").is_none() {
+                    state.platform.window.set_visible(true);
+                    state.platform.window.request_redraw();
+                }
+            }
+            if !ra_arena_vera::opponent::tick(generation, &mut rt.simulation, &rt.resources.rules, true) {
                 state.external_launch.fail("Iraq controller failed. See opponent.log".to_owned());
                 state.external_launch.request_leave_at_frame(0, false);
             }

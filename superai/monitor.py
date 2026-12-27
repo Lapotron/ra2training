@@ -310,6 +310,44 @@ def _paired_session(folder):
         return None
 
 
+def _pool_snapshot(folder, live):
+    # Expose only round counters and validated public worker labels. The
+    # coordinator identity, network addresses and lease tickets stay private.
+    try:
+        raw = json.loads(_unit_file(folder / "pool.json", limit=64 * 1024))
+        updated = raw["updated"]
+        now = time.time()
+        if (type(raw["schema"]) is not int or raw["schema"] != 1 or raw["active"] is not True
+                or type(raw["round"]) is not int or raw["round"] != live["current"] or raw["round"] < 1
+                or type(raw["pid"]) is not int or raw["pid"] != live["pid"]
+                or type(updated) not in (int, float) or not math.isfinite(updated)
+                or not live["started"] <= updated <= now + 5 or now - updated > 600):
+            return None
+        total = raw["total"]
+        if (type(total) is not int or not 1 <= total <= 256 or total != live["batch"]
+                or not isinstance(raw["workers"], dict) or len(raw["workers"]) > total):
+            return None
+        keys = ("leased", "verifying", "done")
+        counts = {key: raw[key] for key in ("pending", *keys)}
+        if (not all(type(n) is int and 0 <= n <= total for n in counts.values())
+                or sum(counts.values()) != total):
+            return None
+        workers = {}
+        for name, row in raw["workers"].items():
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
+                return None
+            values = {key: row[key] for key in keys}
+            if not all(type(n) is int and 0 <= n <= total for n in values.values()):
+                return None
+            workers[name] = values
+        if any(sum(row[key] for row in workers.values()) != counts[key] for key in keys):
+            return None
+        return dict(round=raw["round"], updated=updated, stale=now - updated > 90,
+                    total=total, workers=workers, **counts)
+    except (OSError, KeyError, TypeError, ValueError, OverflowError, RuntimeError):
+        return None
+
+
 def _verification_status(game, result):
     if result:
         return dict(verifying=False, verify_s=result.get("verify_s"))
@@ -351,6 +389,7 @@ def progress(folder):
         phase = session["phase"]
     pending = []
     index = live.get("current", version + 1)
+    pool = _pool_snapshot(folder, live) if selfplay and phase == "collecting" else None
     if (phase in ACTIVE and phase != "paused") or not live and not sessions and not session:
         for game in (folder / "games").glob(f"{index:04d}-*"):
             cfg = read(game / "duel.json")
@@ -442,6 +481,7 @@ def progress(folder):
         frames=frames,
         sessions=sessions,
         **({"session8h":session} if session else {}),
+        **({"pool":pool} if pool else {}),
         device=live.get("device"),
         benchmark=read(folder / "gpu-bench.json"),
     )

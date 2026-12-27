@@ -16,6 +16,7 @@
 !/superai/*.ps1
 !/superai/requirements.txt
 !/superai/TACTICS.md
+!/superai/POOL.md
 !/superai/human_timeline.html
 !/superai/agent/
 !/superai/gpu_sim/

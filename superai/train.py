@@ -287,6 +287,8 @@ def plan_batch(args, state, version, deadline, *, game_root=None):
 
 def new_batch(args, state, version, deadline):
     jobs = plan_batch(args, state, version, deadline)
+    if coordinator := getattr(args,"coordinator",None):
+        return coordinator.collect(args,version,jobs,deadline)
     size = len(jobs)
     teacher = version < 0
     fixed = getattr(args, "fixed", None)
@@ -468,6 +470,10 @@ def train(args):
         # for the final thread setting, after any startup calibration finishes.
         if factory := getattr(args, "verifier_factory", None):
             args.replay_verifier = factory()
+        coordinator = getattr(args, "coordinator", None)
+        if coordinator:
+            coordinator.net = net
+            coordinator.publish(out,state)
         for _ in range(args.rounds + int(version < 0)):
             # The preceding round's model, optimizer and journal have all committed.
             paused_s += pause_control.wait_at_checkpoint(
@@ -591,6 +597,8 @@ def train(args):
             state.update(version=version, sha256=stats["sha256"])
             state["history"].append(stats)
             write(journal, state)
+            if coordinator:
+                coordinator.publish(out,state)
             print(json.dumps(stats), flush=True)
             if fixed and hasattr(fixed, "after_checkpoint"):
                 fixed.after_checkpoint(version, deadline)

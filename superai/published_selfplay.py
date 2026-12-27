@@ -104,7 +104,7 @@ def start(args, actor, out, source):
                              cwd=arena.ROOT, creationflags=subprocess.CREATE_NEW_CONSOLE)
         train.train(argparse.Namespace(
             out=out, resume=resume, fixed=fixed, init=None if resume else source, actor=actor,
-            verifier_factory=replay_speed.approved,
+            verifier_factory=replay_speed.approved, coordinator=getattr(args,"coordinator",None),
             book=source.with_suffix(".book"), side=6, seed=league.SEED, batch=league.BATCH, ice_blocks=1,
             workers=args.workers, minutes=args.minutes, rounds=args.rounds, streaming=False,
             device="cuda", demos=0, curriculum=True, evolve=True, ice_focus=True, ice_only=True,
@@ -116,13 +116,20 @@ def start(args, actor, out, source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from", dest="version", choices=sorted(RELEASES), default=max(RELEASES))
-    parser.add_argument("--workers", type=int, default=league.BATCH)
+    parser.add_argument("--workers", type=int, help="Local slots (default 8 for a pool, 32 otherwise)")
     parser.add_argument("--minutes", type=float, default=480)
     parser.add_argument("--rounds", type=int, default=128)
     parser.add_argument("--no-monitor", action="store_true")
     parser.add_argument("--tactics", action="store_true",
                         help="Separate league seeded once from the latest local remote-v0047 round")
+    parser.add_argument("--pool-host",help="Enable private contributions on a literal ZeroTier IP")
+    parser.add_argument("--pool-port",type=int,default=8777)
+    parser.add_argument("--pool-verifiers",type=int,choices=range(1,17),default=4)
     args = parser.parse_args()
+    if args.workers is None:
+        args.workers = 8 if args.pool_host else league.BATCH
+    if args.pool_host and (not args.tactics or args.workers>=league.BATCH or not 1<=args.pool_port<=65535):
+        parser.error("For a pool use Train-Tactics.cmd --pool-host IP --workers 8 with a port in 1 to 65535")
     paired8.budget(args.rounds, args.minutes, args.workers)
     out = duel.RUNS / f"ice-remote-{args.version}"
     source = duel.RUNS / f"hf-{args.version}" / "ice-8m.pt"
@@ -157,7 +164,13 @@ def main():
                 actor = tactical_player.actor()
         else:
             actor = Path((arena.RUNTIME / "ice-actor.txt").read_text(encoding="utf-8-sig").strip()).resolve(strict=True)
-        start(args, actor, out, source)
+        if args.pool_host:
+            import training_pool
+            with training_pool.host(actor,args.pool_host,args.pool_port,
+                                    verify_workers=args.pool_verifiers) as args.coordinator:
+                start(args, actor, out, source)
+        else:
+            start(args, actor, out, source)
 
 
 if __name__ == "__main__":

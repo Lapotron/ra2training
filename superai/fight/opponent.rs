@@ -101,7 +101,7 @@ impl Opponent {
             terrain: Default::default(), rules: Default::default(), commit: false })
     }
 
-    fn tick(&mut self, sim: &mut Simulation, rules: &RuleSet) -> Result<()> {
+    fn tick(&mut self, sim: &mut Simulation, rules: &RuleSet, submit: bool) -> Result<()> {
         let frame = sim.session().tick();
         if self.last == Some(frame) { return Ok(()); }
         let first = self.last.is_none();
@@ -162,7 +162,7 @@ impl Opponent {
                 commands.push(CommandEnvelope::new(owner, frame + 1, Command::PlaceProducedMobile { category }));
             }
         }
-        for command in commands { sim.queue_command(command); }
+        if submit { for command in commands { sim.queue_command(command); } }
         Ok(())
     }
 }
@@ -171,7 +171,7 @@ thread_local! {
     static SESSION: RefCell<Option<(u64, Option<Opponent>)>> = const { RefCell::new(None) };
 }
 
-pub fn tick(generation: u64, sim: &mut Simulation, rules: &RuleSet) -> bool {
+pub fn tick(generation: u64, sim: &mut Simulation, rules: &RuleSet, submit: bool) -> bool {
     SESSION.with_borrow_mut(|slot| {
         if slot.as_ref().is_none_or(|s| s.0 != generation) {
             *slot = Some((generation, match Opponent::new(sim) {
@@ -180,7 +180,7 @@ pub fn tick(generation: u64, sim: &mut Simulation, rules: &RuleSet) -> bool {
             }));
         }
         if let Some((_, Some(bot))) = slot
-            && let Err(err) = bot.tick(sim, rules) {
+            && let Err(err) = bot.tick(sim, rules, submit) {
             note(&format!("ERROR {err:#}"));
             *slot = Some((generation, None));
         }

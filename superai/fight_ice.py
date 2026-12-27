@@ -1,4 +1,4 @@
-"""Play an offline game on Heck Freezes Over against the released Iraq policy."""
+"""Play on Heck Freezes Over against a released or locally synced Iraq policy."""
 import argparse
 from datetime import datetime
 import json
@@ -8,10 +8,11 @@ import re
 import secrets
 import subprocess
 import sys
+import threading
 import tempfile
 
 import arena
-from checkpoint_sync import digest
+from checkpoint_sync import digest, read_state, SyncError
 from fight import build
 
 
@@ -54,6 +55,66 @@ def player(version):
     return actor, policy, book
 
 
+def pool_player():
+    """Freeze a single contributor snapshot, even if the next round arrives mid-game."""
+    root = arena.RUNTIME / "ice-contributor"
+    pointer = root / "latest.json"
+    if not pointer.is_file():
+        raise ValueError("No synced player. Join the Ice training pool and sync a network first.")
+    if pointer.resolve(strict=True) != pointer or pointer.stat().st_size > 4096:
+        raise ValueError("Invalid contributor snapshot path or size")
+    pin = json.loads(pointer.read_bytes())
+    return _snapshot(pin, root / "networks")
+
+
+def latest_player(league):
+    """Use one committed local training round. Never read or load optimizer data."""
+    root = arena.ROOT / "runs" / ("ice-remote-" + league)
+    if not (root / "state.json").is_file():
+        raise ValueError(f"No local training journal for {league}. Run Fight-Ice.cmd for the release.")
+    state = read_state(root)
+    version = state["version"]
+    if version < 1:
+        raise ValueError("Wait for the first complete training round or run Fight-Ice.cmd for the release.")
+    row = state["history"][-1]
+    if (row["version"] != version or row["stage"] != "ppo"
+            or row["verified_games"] != 32 or row["episodes"] != 32 or row["ice_games"] != 32
+            or row["sha256"] != state["sha256"] or row["book_sha256"] != state["book_sha256"]):
+        raise ValueError("Incomplete or inconsistent local training round")
+    pin = dict(schema=1, version=version, policy=state["sha256"], book=state["book_sha256"],
+               actor=state["settings"]["player"])
+    return _snapshot(pin, root, f"v{version:04d}")
+
+
+def _snapshot(pin, root, stem=None):
+    import tactical_player
+    if (not isinstance(pin, dict) or set(pin) != {"schema", "version", "policy", "book", "actor"}
+            or type(pin["schema"]) is not int or pin["schema"] != 1
+            or type(pin["version"]) is not int or pin["version"] < 0
+            or any(not isinstance(pin[key], str) or not re.fullmatch("[0-9a-f]{64}", pin[key])
+                   for key in ("policy", "book", "actor"))):
+        raise ValueError("Invalid training snapshot")
+    policy = root / ((stem or pin["policy"]) + ".bin")
+    book = root / ((stem or pin["book"]) + ".book")
+    if (any(not p.is_file() or p.resolve(strict=True) != p for p in (policy, book))
+            or policy.stat().st_size != 31_388_700 or book.stat().st_size > 4096
+            or digest(policy) != pin["policy"] or digest(book) != pin["book"]):
+        raise ValueError("Missing or changed snapshot network or opening book.")
+    with policy.open("rb") as stream:
+        if stream.read(8) != b"RA2G1536":
+            raise ValueError("Expected a network with the 8M architecture")
+    tokens = book.read_bytes().split()
+    if (len(tokens) != 8 or tokens[0] != b"RA2OPEN2" or not tokens[1].isdigit()
+            or not 1 <= int(tokens[1]) <= 512 or not all(t.isalnum() for t in tokens[2:])):
+        raise ValueError("Invalid opening book")
+    # An independently built local player may have a different MSVC timestamp.
+    # The pool's reference digest is provenance only, never an executable path.
+    actor = tactical_player.actor()
+    metadata = dict(version=pin["version"], policy_sha256=pin["policy"], book_sha256=pin["book"],
+                    local_actor_sha256=digest(actor), reference_actor_sha256=pin["actor"])
+    return actor, policy, book, metadata
+
+
 def scenario(side, reverse, seed, speed):
     return f"""[Settings]
 Name=Player
@@ -90,11 +151,107 @@ Multi2={0 if reverse else 6}
 """
 
 
-def prepare(args):
-    _, policy, book = player(args.version)
-    import tactical_player
-    actor = tactical_player.actor()
-    seed = secrets.randbelow(2**31-1) + 1
+def recovery(match):
+    """Read one finished challenge. All new files go to a fresh, separate folder."""
+    base = arena.ROOT / "runs/challenges"
+    if match == "last-draw":
+        for candidate in sorted(base.glob("*/challenge.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True):
+            if candidate.resolve() != candidate:
+                continue
+            try:
+                meta = json.loads(candidate.read_bytes())
+            except (ValueError, OSError):
+                continue
+            if isinstance(meta, dict) and meta.get("result") == "draw" and meta.get("reason") == "maxFrames reached":
+                match = candidate.parent
+                break
+        else:
+            raise ValueError("No past timed Ice challenge draw found")
+    folder = Path(match)
+    if len(folder.parts) == 1:
+        folder = base / folder
+    folder = folder.resolve(strict=True)
+    if folder.parent != base:
+        raise ValueError("Choose a match folder under runs\\challenges")
+    info = json.loads((folder / "challenge.json").read_bytes())
+    result = json.loads((folder / "spawn_result.json").read_bytes())
+    count = info["frames"]
+    if (info["result"] != "draw" or info["reason"] != "maxFrames reached"
+            or type(count) is not int or not 0 < count == info["frame_limit"] <= 60000
+            or result["frames"] != count or result["mode"] != "single"
+            or result["result"] != "draw" or result["exit_code"] != 12
+            or type(info["reverse"]) is not bool or digest(folder / "spawnmap.ini") != MAP_SHA):
+        raise ValueError("Recovery requires a timed Ice challenge draw")
+    files = list((folder / "replays").glob(f"replay_tick{count}_*.json"))
+    if len(files) != 1 or files[0].resolve(strict=True) != files[0] or files[0].stat().st_size > 128 << 20:
+        raise ValueError("Expected a single original challenge replay")
+    data = files[0].read_bytes()
+    log = json.loads(data)
+    seed = log["header"]["seed"]
+    side = COUNTRIES.index(info["side"])
+    spawn = (folder / "spawn.ini").read_text(encoding="ascii")
+    speeds = [i for i in range(7) if spawn == scenario(side, info["reverse"], seed, i)]
+    if (not speeds or type(seed) is not int or not 0 < seed < 2**31
+            or log["header"]["version"] != 7 or log["header"]["map_name"] != "spawnmap.ini"
+            or log["startup"]["map_sha256"] != MAP_SHA or log["ending"]["terminal_score_snapshot"] is not None
+            or log.get("initial_scenario_services") or len(log["ticks"]) != count + 1
+            or any(t["tick"] != min(i, count) or t.get("arena_score_tail") or t.get("scenario_services")
+                   for i, t in enumerate(log["ticks"], 1))):
+        raise ValueError("The replay does not match this offline challenge")
+    last, tail = log["ticks"][-2:]
+    if (len(tail["commands"]) != 1 or tail["commands"][0]["execute_tick"] != count
+            or tail["commands"][0]["payload"]["SynchronizedRecord"]["record"][0] != 19
+            or tail["state_hash"] != log["ending"]["state_hash"]
+            or type(last.get("state_hash")) is not int or last["state_hash"] == tail["state_hash"]):
+        raise ValueError("No verified pre-exit frame followed by a forced leave")
+    return dict(data=data, info=info, parent=folder.name, frame=count, hash=last["state_hash"],
+                side=side, seed=seed, reverse=info["reverse"], speed=speeds[0])
+
+
+def recovered_player(info):
+    """Pin the actual weights from the original challenge, even after more training."""
+    key = info["checkpoint"]
+    if key in RELEASES:
+        return key, None
+    kind = "pool" if "pool" in info else "local"
+    meta = info[kind]
+    pin = dict(schema=1, version=meta["version"], policy=meta["policy_sha256"],
+               book=meta["book_sha256"], actor=meta["reference_actor_sha256"])
+    if kind == "pool":
+        saved = _snapshot(pin, arena.RUNTIME / "ice-contributor/networks")
+    else:
+        league = key.split()[1]
+        if league not in ("tactics", "v0047"):
+            raise ValueError("Unknown local league")
+        saved = _snapshot(pin, arena.ROOT / "runs" / ("ice-remote-" + league), f"v{pin['version']:04d}")
+    if saved[3] != meta:
+        raise ValueError("The original tactical build has changed")
+    return key, saved
+
+
+def show_progress(folder, stop):
+    current = ""
+    while not stop.wait(.75):
+        try:
+            message = (folder / "restore-progress.txt").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if message and message != current:
+            current = message
+            if message.startswith("ready "):
+                print("Verified the battlefield. Resuming live play.", flush=True)
+                return
+            print("Recovering", message, flush=True)
+
+
+def prepare(args, pool=None, restored=None):
+    if pool is not None:
+        actor, policy, book, _ = pool
+    else:
+        _, policy, book = player(args.version)
+        import tactical_player
+        actor = tactical_player.actor()
+    seed = restored["seed"] if restored else secrets.randbelow(2**31-1) + 1
     base = build.BASE / "checks" if args.smoke else arena.ROOT / "runs/challenges"
     folder = base / (datetime.now().strftime("%Y%m%d-%H%M%S") + f"-{seed}")
     folder.mkdir(parents=True)
@@ -108,53 +265,111 @@ def prepare(args):
     (folder / "spawn.ini").write_text(scenario(args.side, args.reverse, seed, args.speed), encoding="ascii")
     env = dict(arena._env(), ICE_CHALLENGE="1", ICE_BRIDGE=str(build.ADAPTER), ICE_ACTOR=str(actor),
                ICE_POLICY=str(policy), ICE_BOOK=str(book), ICE_LOG=str(folder / "opponent.log"))
-    # The isolated client records a draw before using VERA's normal leave path.
-    env["VERA20K_SPAWN_LEAVE_AT_FRAME"] = str(arena.FRAME_LIMIT)
+    # A training cutoff must never silently terminate a human game.
+    env.pop("ICE_RESUME_SHA", None)
+    env.pop("VERA20K_SPAWN_LEAVE_AT_FRAME", None)
+    if getattr(args, "timed", False):
+        env["VERA20K_SPAWN_LEAVE_AT_FRAME"] = str(arena.FRAME_LIMIT)
     env.pop("ICE_TEST_MATCH", None)
     env.pop("VERA20K_SPAWN_HIDDEN_WINDOW", None)
+    if restored:
+        source = folder / "resume.json"
+        source.write_bytes(restored["data"])
+        env.update(ICE_RESUME_SHA=digest(source), VERA20K_SPAWN_HIDDEN_WINDOW="1")
     if args.smoke:
         env.update(ICE_TEST_MATCH="1", VERA20K_SPAWN_HIDDEN_WINDOW="1",
                    VERA20K_SPAWN_LEAVE_AT_FRAME=str(args.smoke))
     return folder, env
 
 
-def verdict(raw, returncode):
+def verdict(raw, returncode, frame_limit=None):
     codes = {"quit": 0, "won": 10, "lost": 11, "draw": 12}
     frames = raw["frames"]
     outcome = raw["result"]
     if (type(frames) is not int or frames < 0 or raw["mode"] != "single"
             or returncode != raw["exit_code"] or codes.get(outcome) != returncode
-            or (outcome == "draw" and frames < arena.FRAME_LIMIT)
-            or (outcome == "quit" and frames >= arena.FRAME_LIMIT)):
+            or (outcome == "draw" and (frame_limit is None or frames < frame_limit))
+            or (outcome == "quit" and frame_limit is not None and frames >= frame_limit)):
         raise ValueError("Invalid offline result")
-    return dict(result=outcome, frames=frames, frame_limit=arena.FRAME_LIMIT,
+    return dict(result=outcome, frames=frames, frame_limit=frame_limit,
                 reason="maxFrames reached" if outcome == "draw" else "native")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--from", choices=sorted(RELEASES), default=max(RELEASES), dest="version")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--from", choices=sorted(RELEASES), dest="version",
+                        help=f"Published checkpoint (default {max(RELEASES)})")
+    source.add_argument("--pool", action="store_true", help="Use the latest locally synced pool network")
+    source.add_argument("--latest", choices=("tactics", "v0047"), nargs="?", const="tactics",
+                        help="Use this PC's last completed tactical round or specify v0047 for the older league")
+    source.add_argument("--resume", metavar="MATCH", help="Continue a timed challenge draw by folder or match ID")
+    parser.add_argument("--timed", action="store_true", help="Opt in to the training draw at 60,000 frames")
     parser.add_argument("--side", type=int, choices=range(10), default=6,
                         help=", ".join(f"{i} {name}" for i, name in enumerate(COUNTRIES)))
     parser.add_argument("--reverse", action="store_true", help="Swap the two starts")
     parser.add_argument("--speed", type=int, choices=range(7), default=2)
     parser.add_argument("--smoke", type=int, default=0, help="Invisible test match, leave at this frame")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not 0 <= args.smoke < arena.FRAME_LIMIT:
         parser.error(f"--smoke must be between 0 and {arena.FRAME_LIMIT - 1}")
     if not arena.HOST.is_file() or not arena.GAME.is_dir():
         parser.error("Run setup.ps1 with -Ice first to configure Arena and your game data.")
+    pool = restored = None
+    if args.resume:
+        if args.timed:
+            parser.error("Recovery continues without a time limit. Omit --timed.")
+        try:
+            restored = recovery(args.resume)
+            args.side, args.reverse, args.speed = (restored[k] for k in ("side", "reverse", "speed"))
+            checkpoint, pool = recovered_player(restored["info"])
+            args.version = checkpoint
+            args.pool = "pool" in restored["info"]
+            if args.smoke:
+                args.smoke += restored["frame"]
+        except (ValueError, OSError, KeyError, TypeError, IndexError) as exc:
+            parser.error(f"Cannot resume this match. {exc}")
+    elif args.pool or args.latest:
+        try:
+            pool = pool_player() if args.pool else latest_player(args.latest)
+        except (ValueError, OSError, KeyError, TypeError, SyncError) as exc:
+            parser.error(str(exc))
+        pin = pool[3]
+        source_name = "pool" if args.pool else "local " + args.latest
+        checkpoint = f"{source_name} v{pin['version']:04d} {pin['policy_sha256'][:12]}"
+        if pin["local_actor_sha256"] != pin["reference_actor_sha256"]:
+            print(f"Using local tactical build {pin['local_actor_sha256'][:12]} | "
+                  f"{source_name.capitalize()} reference build {pin['reference_actor_sha256'][:12]}", flush=True)
+    else:
+        args.version = args.version or max(RELEASES)
+        checkpoint = args.version
     if not build.ready():
         print("Building the separate VERA20K client and Iraq opponent...", flush=True)
         subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File",
                         str(arena.ROOT / "fight/build.ps1")], check=True)
-    folder, env = prepare(args)
-    print(f"Heck Freezes Over | {COUNTRIES[args.side]} vs Iraq 8M {args.version} | "
-          f"Draw at {arena.FRAME_LIMIT:,} frames | {folder}", flush=True)
+    folder, env = prepare(args, pool, restored)
+    limit = arena.FRAME_LIMIT if args.timed else None
+    duration = f"Draw at {limit:,} frames" if limit else "No frame limit"
+    print(f"Heck Freezes Over | {COUNTRIES[args.side]} vs Iraq 8M {checkpoint} | "
+          f"{duration} | {folder}", flush=True)
     command = [build.CLIENT, "-SPAWN", "-WIN"]
-    with (folder / "client.log").open("wb") as log:
-        result = subprocess.run(command, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                timeout=210 if args.smoke else None)
+    stop = threading.Event()
+    if restored:
+        print(f"Rebuilding {restored['parent']} before opening the window...", flush=True)
+        threading.Thread(target=show_progress, args=(folder, stop), daemon=True).start()
+    try:
+        with (folder / "client.log").open("wb") as log:
+            result = subprocess.run(command, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                    timeout=420 if args.smoke else None)
+    finally:
+        stop.set()
+    if restored:
+        if "another VERA20k instance" in (folder / "client.log").read_text(encoding="utf-8", errors="replace"):
+            parser.error("Close the running VERA20K window first. Your original challenge is unchanged.")
+        progress = folder / "restore-progress.txt"
+        status = progress.read_text(encoding="utf-8") if progress.exists() else "No recovery receipt"
+        if status != f"ready {restored['frame']} {restored['hash']:016x}":
+            raise RuntimeError(f"{status}. See {folder}")
     path = folder / "opponent.log"
     trace = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
     if result.returncode not in (0, 10, 11, 12) or not trace or "ERROR" in trace:
@@ -171,11 +386,16 @@ def main():
             raise RuntimeError(f"Missing opponent progress. See {path}")
         print("Verified a live opponent through frame", max(ticks), "with result", raw["result"])
     else:
-        report = verdict(raw, result.returncode)
-        report.update(checkpoint=args.version, side=COUNTRIES[args.side], reverse=args.reverse)
+        report = verdict(raw, result.returncode, limit)
+        if restored:
+            report.update(resumed_from=restored["parent"], resume_frame=restored["frame"],
+                          resume_hash=f"{restored['hash']:016x}", replay_sha256=env["ICE_RESUME_SHA"])
+        report.update(checkpoint=checkpoint, side=COUNTRIES[args.side], reverse=args.reverse)
+        if pool is not None:
+            report["pool" if args.pool else "local"] = pool[3]
         (folder / "challenge.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(f"Result: {report['result']} at frame {report['frames']:,}")
-        if report["result"] == "draw" and sys.stdin.isatty():
+        if limit and report["result"] == "draw" and sys.stdin.isatty():
             input("Frame limit reached. Press Enter to close.")
     print("Match files", folder)
 
