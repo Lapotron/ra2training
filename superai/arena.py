@@ -89,7 +89,7 @@ def _env(profile=False):
     )
 
 
-def _execute(args, log, timeout, profile=False, cancel=None):
+def _execute(args, log, timeout, profile=False, cancel=None, *, verifier_serial=None):
     """Run the entire process tree inside a kill-on-close Windows Job."""
     from ctypes import wintypes as W
 
@@ -131,11 +131,14 @@ def _execute(args, log, timeout, profile=False, cancel=None):
     try:
         if not api.SetInformationJobObject(job, 9, C.byref(limits), C.sizeof(limits)):
             raise C.WinError(C.get_last_error())
+        env = _env(profile)
+        if verifier_serial is not None:
+            env["ICE_VERIFY_SERIAL"] = "1" if verifier_serial else "0"
         with log.open("wb") as output:
             child = subprocess.Popen(
                 launcher,
                 cwd=ARENA,
-                env=_env(profile),
+                env=env,
                 stdin=subprocess.PIPE,
                 stdout=output,
                 stderr=subprocess.STDOUT,
@@ -185,12 +188,12 @@ def _replay(out):
     return out / "match/replays/round-1.json"
 
 
-def verify_replay(out, timeout=1800, cancel=None):
+def verify_replay(out, timeout=1800, cancel=None, *, binary=None, log=None, serial=None):
     """Re-simulate, then compare the adjudication, map, rules and end state."""
     out = Path(out).resolve()
-    log = out / "verify.log"
+    log = log or out / "verify.log"
     args = [
-        HOST,
+        HOST if binary is None else binary,
         "verify",
         "--ra2-dir",
         GAME,
@@ -200,7 +203,8 @@ def verify_replay(out, timeout=1800, cancel=None):
         out / "match/engine/round-1.json",
     ]
     try:
-        if _execute(args, log, timeout, cancel=cancel) != 0:
+        options = {} if serial is None else {"verifier_serial": serial}
+        if _execute(args, log, timeout, cancel=cancel, **options) != 0:
             return False
         row = _results(out)
         manifest = json.loads((out / "match/manifest.json").read_text(encoding="utf-8"))
@@ -213,9 +217,16 @@ def verify_replay(out, timeout=1800, cancel=None):
             "mapSha256": manifest["mapSha256"],
             "rulesHash": manifest["roundHashes"]["1"]["rulesHash"],
         }
+        if binary is not None:
+            # A frame-limit draw can end without an additional terminal record.
+            ticks = row["gameTimeFrames"]
+            if not hashes.startswith((f"verified hashes={ticks} ", f"verified hashes={ticks+1} ")):
+                return False
         return json.loads(stock.removeprefix("verified stock ")) == expected and hashes.endswith(
             f" final_tick={row['gameTimeFrames']} hash={row['stateHash']}"
         )
+    except InterruptedError:
+        raise
     except (KeyError, OSError, ValueError, subprocess.TimeoutExpired):
         return False
 
@@ -232,6 +243,7 @@ def run(
     verify=False,
     timeout=None,
     cancel=None,
+    replay_verifier=None,
 ):
     """Run one duel. Score is from the caller's p1 perspective, even after swapping."""
     out = Path(out).resolve()
@@ -300,7 +312,12 @@ def run(
         ):
             if verify:
                 left = 1800 if timeout is None else max(0, timeout - (time.monotonic() - start))
-                verified = verify_replay(out, left, cancel)
+                verify_start = time.monotonic()
+                if replay_verifier is None:
+                    verified = verify_replay(out, left, cancel)
+                else:
+                    verified, row["verification_engine"] = replay_verifier(out, left, cancel)
+                row["verify_s"] = time.monotonic() - verify_start
                 if not verified:
                     raise ValueError("Replay verification failed, see verify.log")
             score = 0.5 if not winner else float(winner == seat)

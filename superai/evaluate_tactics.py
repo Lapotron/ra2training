@@ -73,6 +73,10 @@ def report(rows):
 def run(args):
     actor, policies = models(args.maneuver_only)
     out = arena.RUNTIME / "crush-school" / f"comparison-{time.time_ns()}"
+    return run_panel(args, actor, policies, out)
+
+
+def run_panel(args, actor, policies, out):
     out.mkdir(exist_ok=False, parents=True)
     print(out, flush=True)
     duel.write(out/"inputs.json", dict(options=vars(args), actor=duel.digest(actor),

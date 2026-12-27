@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import nullcontext
+from functools import partial
 import os
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -144,6 +145,9 @@ def play_one(job):
         policy=policy_id,
         frame_limit=arena.FRAME_LIMIT,
     )
+    if "verify_s" in r:
+        row["verify_s"] = r["verify_s"]
+        row["verification_engine"] = r.get("verification_engine", {"mode": "stock"})
     if not r["fault"] and (out / "sample.book").exists():
         row.update(adapt.selected(out, enemy["side"]))
     if reader:
@@ -260,6 +264,10 @@ def plan_batch(args, state, version, deadline, *, game_root=None):
             if teacher or not args.ice_only or not args.evolve or not args.curriculum:
                 raise ValueError("Self-play requires the pinned Ice player")
             enemy, seed, swap = fixed.selfplay_opponent(p, out, state, version, index)
+            # The live host and independent evaluation always stay stock.
+            verifier = getattr(args, "replay_verifier", None)
+            if verifier is not None:
+                p["match_runner"] = partial(p["match_runner"], replay_verifier=verifier)
             kind = "selfplay"
         jobs.append(
             (
@@ -456,6 +464,10 @@ def train(args):
 
             plan = intel_sim.configure(args, state, deadline, progress)
             status.update(workers=args.workers, rayon_threads=plan.threads)
+        # Intel auto-tuning can change Rayon threads. Only accept local timings
+        # for the final thread setting, after any startup calibration finishes.
+        if factory := getattr(args, "verifier_factory", None):
+            args.replay_verifier = factory()
         for _ in range(args.rounds + int(version < 0)):
             # The preceding round's model, optimizer and journal have all committed.
             paused_s += pause_control.wait_at_checkpoint(
@@ -529,6 +541,14 @@ def train(args):
                 sha256=digest(path),
                 frame_limit=arena.FRAME_LIMIT,
             )
+            if all("verify_s" in row for row in rows):
+                # These durations overlap across workers. Keep them separate from collect_s.
+                durations = [row["verify_s"] for row in rows]
+                modes = [row["verification_engine"]["mode"] for row in rows]
+                stats.update(verification_engines={name:modes.count(name) for name in sorted(set(modes))},
+                             verification_worker_s=sum(durations),
+                             verification_median_s=float(np.median(durations)),
+                             verification_max_s=max(durations))
             if "rayon_threads" in status:
                 stats["rayon_threads"] = status["rayon_threads"]
             if args.ice_only:

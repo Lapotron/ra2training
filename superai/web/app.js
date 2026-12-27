@@ -659,7 +659,7 @@ function currentGames(batch, finished, scheduled, workers) {
   if (incidents) columns.push("Miner alerts", "Escorts", "Resumptions", "Injured miners");
   const rows = batch.map(g => [
     g.slot, esc(rooms[g.map] || g.map), esc(rivals[g.enemy] || g.enemy),
-    g.done ? outcome(g) : g.verifying ? '<span class="gold">Verifying</span>' : '<span class="green">Playing</span>', fmt(g.steps), g.seed,
+    g.done ? outcome(g) : g.verifying ? '<span class="gold">Verifying ' + sec(g.verify_s || 0) + '</span>' : '<span class="green">Playing</span>', fmt(g.steps), g.seed,
     ...(styles ? [matchupStyles(g)] : []),
     ...(incidents ? (g.miner_events ? [
       fmt(g.miner_events.alarms), fmt(g.miner_events.escorts), fmt(g.miner_events.resumes),
@@ -908,6 +908,31 @@ function diagnostics(row, v2) {
       "Active entropy excludes scripted decisions. Compare it with the checkpoint average to see the effect of scripted openings."}</p>
   </section>`;
 }
+function decisionInfluence(batch) {
+  const {head_counts: counts, steps} = batch;
+  if (!Array.isArray(counts) || counts.length !== 4 || !Number.isInteger(steps) || steps <= 0 ||
+      !counts.every(n => Number.isInteger(n) && n >= 0 && n <= steps)) return "";
+  const labels = ["Economy", "Unit mix", "Target", "Attack stance"];
+  return `<div class="section mt-3"><b class="gold">Decisions that affected orders</b>
+    <span>${fmt(steps)} decision windows</span></div>
+    <div class="timer">${counts.map((n,i) =>
+      `<span>${labels[i]} ${fmt(n)} (${(n*100/steps).toFixed(2)}%)</span>`).join("")}</div>
+    <p class="mt-2 mb-0">Each count shows how often another legal choice would have changed an order.
+      Several choices can matter in the same window. These percentages measure influence on orders.</p>`;
+}
+
+function verificationSummary(batch) {
+  if (!Number.isFinite(batch.verification_median_s)) return "";
+  const engines = batch.verification_engines || {};
+  const modes = [["stock","Arena"],["parallel","Cached parallel"],["serial","Cached serial"]]
+    .filter(([key]) => Number.isInteger(engines[key]))
+    .map(([key,label]) => `${label} ${fmt(engines[key])}`).join(" &middot; ");
+  return `<div class="section mt-3"><b class="gold">Replay verification</b><span>${modes}</span></div>
+    <div class="timer"><span>Median ${sec(batch.verification_median_s)}</span>
+    <span>Longest ${sec(batch.verification_max_s)}</span></div>
+    <p class="mt-2 mb-0">Collection includes these checks. Several games can verify at once.</p>`;
+}
+
 function training() {
   const r = active,
     h = r.history,
@@ -967,8 +992,10 @@ function training() {
       ${pill(latest.terrain_cache ? "Terrain cache active" : "Stock simulation", "blue")}</div>
     <div class="timer"><span>${fmt(latest.fps)} fps</span><span>Collection · ${sec(latest.collect_s)}</span>
       <span>Learning · ${sec(latest.learn_s)}</span></div>
+    ${verificationSummary(latest)}
     <p class="mt-2 mb-0">${help("credit", fmt(latest.cuda_recurrent_batches || 0) + " parallel CUDA updates")} ·
-      ${fmt(latest.actor_steps ?? latest.steps)} policy decisions · ${fmt(latest.scripted_steps || 0)} scripted decisions used for value prediction.</p>` : "";
+      ${fmt(latest.actor_steps ?? latest.steps)} policy decisions · ${fmt(latest.scripted_steps || 0)} scripted decisions used for value prediction.</p>
+    ${decisionInfluence(latest)}` : "";
   const samples = data.hardware,
     gpu = samples.slice(-1)[0]?.gpu;
   const elapsed =

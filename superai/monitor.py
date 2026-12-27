@@ -310,6 +310,17 @@ def _paired_session(folder):
         return None
 
 
+def _verification_status(game, result):
+    if result:
+        return dict(verifying=False, verify_s=result.get("verify_s"))
+    try:
+        stat = (game / "verify.log").stat()
+    except FileNotFoundError:
+        return dict(verifying=False)
+    start = getattr(stat, "st_birthtime", stat.st_ctime)
+    return dict(verifying=True, verify_s=max(0., time.time() - start))
+
+
 def progress(folder):
     state = read(folder / "state.json", {})
     live = read(folder / "live.json", {})
@@ -368,7 +379,7 @@ def progress(folder):
                     observed=observation(trajectory, count),
                     **({"miner_events":miner_events(game/"distress.csv")} if rapid or selfplay or folder.name=="ice-battle" else {}),
                     **({"micro_events":micro_events(game/"micro.csv")} if rapid else {}),
-                    **({"verifying":not result and (game/"verify.log").is_file()} if selfplay else {}),
+                    **(_verification_status(game, result) if selfplay else {}),
                     **(_pending_styles(cfg) if folder.name in training_replays.PAIRED_RUNS else {}),
                     sampled_at=stat.st_mtime if count else None,
                     done=bool(result),

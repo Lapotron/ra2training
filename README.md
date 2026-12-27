@@ -109,6 +109,45 @@ separately, use `Sync-Checkpoints.cmd --run ice-remote-v0047` in another window.
 
 New games draw at 60,000 frames. Older 50,000-frame games retain their original results.
 
+### Speed up full replay checks on this PC
+
+After at least one completed local self-play round, let the trainer **exit** at a
+checkpoint. A paused process still holds the campaign lock. In CMD run the following
+from `superai` once, with the game installation and build tools from setup.
+
+```bat
+git pull --ff-only origin main && Optimize-Verification.cmd
+```
+
+This builds a CPU-specific, verification-only Arena executable in
+`runtime\replay-accelerator`. The first build can take several minutes. It tests
+eight complete local replays across the latest round's range of game lengths.
+Use `--games 32` to time a whole round, or `--run ice-remote-v0047` to specify
+the archive when several leagues exist. The trial runs three verifiers twice
+in opposite order. All must reject a changed frame at the same tick and agree
+on the original results and frame counts. A candidate must beat stock on each
+pass and improve median throughput by at least 5%.
+
+Resume with your usual `Train-Tactics.cmd` or `Start-Checkpoint.cmd` command.
+The selected verifier applies only to self-play with matching build, CPU and
+Rayon settings. Its startup message reports the local test result. If a check
+fails the trainer retries with Arena within the remaining time budget and
+switches to stock. To force stock for the current CMD session, run
+`set ICE_VERIFY_STOCK=1`. Clear the override with `set ICE_VERIFY_STOCK=`.
+The monitor shows elapsed verification time and the last batch's engines and
+timing. Live matches and independent strength evaluations still use stock Arena.
+
+The eight-replay trial covered 215,655 frames per pass.
+Stock took 48.84 seconds at the median. Caching unchanged shroud records and
+running the two digest branches in parallel took 39.86 seconds. This was a
+22.5% increase in **verification throughput**. The benefit to total training
+time depends on simulation, queueing and how long the slowest game takes.
+A separate 59,862-frame victory and 60,000-frame draw matched stock verification.
+A synthetic two-grid CUDA test took 1.82 ms with
+sparse changes versus 0.11 ms on the cached CPU path. That
+microbenchmark only covers one part of verification. CUDA stays on learning.
+See [the Ice experiments](superai/TACTICS.md) for the learning studies.
+
 ### Continue the v0036 league
 
 After setup with `-Ice`, run this in Command Prompt in the remote PC's `superai` folder.

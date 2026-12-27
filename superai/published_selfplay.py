@@ -14,6 +14,7 @@ import arena
 import duel
 import ice_start
 import paired8
+import replay_speed
 import remote_selfplay as league
 import train
 
@@ -103,6 +104,7 @@ def start(args, actor, out, source):
                              cwd=arena.ROOT, creationflags=subprocess.CREATE_NEW_CONSOLE)
         train.train(argparse.Namespace(
             out=out, resume=resume, fixed=fixed, init=None if resume else source, actor=actor,
+            verifier_factory=replay_speed.approved,
             book=source.with_suffix(".book"), side=6, seed=league.SEED, batch=league.BATCH, ice_blocks=1,
             workers=args.workers, minutes=args.minutes, rounds=args.rounds, streaming=False,
             device="cuda", demos=0, curriculum=True, evolve=True, ice_focus=True, ice_only=True,

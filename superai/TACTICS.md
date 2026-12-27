@@ -67,3 +67,99 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File build-crush-lab.ps1
 .venv\Scripts\python.exe -B train_crush.py
 .venv\Scripts\python.exe -B crush_drills.py --guards --workers 8
 ```
+
+## How much does a decision change the game?
+
+The controller can override a choice for reasons such as a missing prerequisite, a
+defense emergency, or money reserved for technology. During training it checks legal
+alternatives to each model choice using the same player-visible observations for up
+to eight callbacks. A choice counts once when an alternative changes an order. This
+measures immediate control, not how good the order was. Multiple choices can affect
+the same window. See [the trace code](agent/intent_trace.hpp).
+
+Across the 86,824 decision windows in paired self-play rounds v0040 through v0047,
+the model could change economy orders in 7,278 windows, unit mix in **284**
+(0.33%), targeting in 28,033 and stance in 30,222. This makes unit mix particularly
+hard to learn from a win or loss at the end of a long game. The monitor now shows
+these counts and shares for the latest timed batch.
+
+## Can the GPU learn more from games we already have?
+
+[AlphaStar](https://storage.googleapis.com/deepmind-media/research/alphastar/AlphaStar_unformatted.pdf)
+combined supervised training, reinforcement learning and a league of opponents.
+[Phasic Policy Gradient](https://arxiv.org/abs/2009.04416) explores a separate phase
+for learning from values. [Shallow Updates for Deep Reinforcement Learning](https://proceedings.neurips.cc/paper_files/paper/2017/hash/393c55aea738548df743a186d15f3bef-Abstract.html)
+fits a linear readout on learned representations. Our small experiment borrows
+ideas from those papers. It leaves the recurrent network and all twelve action
+outputs fixed. A regularized least squares solve on CUDA estimates a change to
+the value output, capped at 0.08 RMS on the fitting data.
+
+Each comparison starts from the original checkpoint after round v and fits on
+round v alone. We measure mean squared error against discounted returns including
+stall costs in v+1, using all recorded learner seats. Each seat gets a fresh
+recurrent state. We check disjoint seeds, exported weights and the original
+behavior estimates. Every round has equal weight. Later comparisons start over
+from the historical checkpoint, so there is no compounded learning in this test.
+
+| Fitting rounds | Scoring rounds | Original MSE | Auxiliary MSE | Rounds improved |
+| --- | --- | ---: | ---: | ---: |
+| 25 through 32 | 26 through 33 | 0.23774 | 0.23468 | 5 of 8 |
+| 34 through 46 | 35 through 47 | 0.27404 | 0.27292 | 8 of 13 |
+
+We picked ridge 0.1 from 0.1, 1 and 10 on the first window, then fixed it.
+The later improvement averaged **0.41%**. The median GPU fit including feature
+extraction was about 0.17 seconds with data already loaded. This excludes
+archive verification, loading, scoring and Arena. The rounds share a training
+lineage. The evidence is too weak to change the live learner.
+
+## Can a brief lesson teach counterproduction?
+
+[TStarBot-X](https://arxiv.org/pdf/2011.13729) describes using rules as teachers in
+selected situations. [Kickstarting Deep Reinforcement Learning](https://arxiv.org/abs/1803.03835)
+explores learning from teachers while continuing reinforcement learning.
+We tested a limited rule that suggests anti-air support for visible air contacts,
+otherwise anti-infantry support for at least two visible infantry. It abstains
+without two friendly tanks or a matching contact. These coarse categories can
+include noncombat threats. They omit details such as existing coverage, local
+strength and the cost of delaying the next tank.
+
+Only archived windows where unit mix could affect an order enter the fit. The
+model receives no influence flags or future sightings. The regularized update
+changes only the three unit mix outputs, balances the two rules and abstentions,
+and limits average KL divergence to 0.02 in each fitting group. It leaves the
+other outputs fixed. A student for v0032 learned from v0025 through v0032 and
+was scored on v0034 through v0047 with disjoint seeds. Of 152,095 later windows,
+561 had relevant decisions. Greedy agreement with the air rule rose from 7/143
+to 38/143. Agreement with the infantry rule rose from 96/304 to 187/304. The
+student also changed 15/114 choices where the teacher abstained.
+
+We applied the same recipe to published v0047 using rounds 40 through 47 and
+ran 12 stock-verified matches on standard Ice. Both players used the same
+tactical code and opening book. The test used one fresh seed, 361508271, both
+starts and native Brutal America, Iraq and Yuri. The original scored **0 wins,
+1 draw, 5 losses**. The student lost all six. In four pairs the first order
+difference was a production choice. In the Iraq game at waypoint 0, the first
+difference came at tick 4,609. The original reached the 60,000-frame draw and
+the student lost at 19,281. This panel is too small to estimate general strength.
+It shows why we require paired game outcomes before accepting new advice.
+
+Both experiments are offline. Neither modifies an active league or uploads
+weights. The next useful test is to compare production alternatives from the
+same position under the same budget and use the subsequent outcomes to decide
+when advice is justified. Keep unfamiliar seeds and later rounds for evaluation.
+
+### Reproduce locally
+
+These studies need CUDA and a local archive with complete verified games,
+original rollouts, checkpoints and opening books. A single downloaded model
+cannot supply these histories. The commands below use `runs\ice-pairs` and
+write only under `runtime`. Specify `--root` and available round numbers for a
+different compatible archive. The optional Arena test also needs a tactical
+actor and game data. Experiment players stay separate from the replay launcher.
+
+```bat
+.venv\Scripts\python.exe -B value_replay.py --first 25 --last 32
+.venv\Scripts\python.exe -B value_replay.py --first 34 --last 46 --ridge 0.1
+.venv\Scripts\python.exe -B composition_study.py --fit 25 32 --test 34 47
+.venv\Scripts\python.exe -B composition_study.py --fit 40 47 --arena --seed 361508271 --workers 12
+```
