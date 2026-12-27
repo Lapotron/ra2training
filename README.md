@@ -7,8 +7,8 @@ The [GPU simulator](superai/gpu_sim/README.md) is a separate tactical experiment
 
 ## Install on a Windows training machine
 
-Use an **x64** Visual Studio installation with Desktop development with C++, Windows SDK,
-Git, Rustup and uv. For CUDA, install a compatible NVIDIA driver. Allow space for build
+Use an **x64** Visual Studio installation with Desktop development with C++, Windows SDK
+and Git. For CUDA, install a compatible NVIDIA driver. Allow space for build
 artifacts and keep at least 21 GiB free for the trainer after setup. You need your own
 installed copy of Red Alert 2 and Yuri’s Revenge. Keep the game files outside the clone.
 
@@ -17,9 +17,15 @@ In **Command Prompt**, choose an empty destination and replace the example game 
 ```bat
 git clone --recurse-submodules https://github.com/Lapotron/ra2training.git C:\ra2training
 cd /d C:\ra2training\superai
-powershell -NoProfile -File .\setup.ps1 -GameDir "D:\Games\Yuri" -Ice -Headless
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1 -GameDir "D:\Games\Yuri" -Ice -Headless -InstallTools
 .venv\Scripts\python.exe ice_start.py --device cuda --check
 ```
+
+Setup searches the current PATH and the usual Windows user folders for Rustup and uv.
+With `-InstallTools`, it downloads missing tools from the Rust and Astral releases,
+checks their SHA-256 hashes, installs Rustup for the current user and places a
+portable uv under `superai\runtime\tools`. The PATH changes apply only to setup and
+its child processes. Omit the switch to require existing tools.
 
 If you already cloned this repository, run `git submodule update --init --recursive`
 at the repository root. The two pinned checkouts are RA Arena and

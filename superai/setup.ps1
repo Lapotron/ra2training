@@ -1,4 +1,4 @@
-param([string]$GameDir=$env:RA2_DIR,[switch]$DataOnly,[switch]$Ice,[switch]$Headless)
+param([string]$GameDir=$env:RA2_DIR,[switch]$DataOnly,[switch]$Ice,[switch]$Headless,[switch]$InstallTools)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if (!$GameDir) { throw 'Pass -GameDir or set RA2_DIR to your YR installation.' }
@@ -21,15 +21,19 @@ foreach($name in $files) {
 }
 Get-ChildItem $yr -File | Get-FileHash | Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash | ConvertTo-Json | Set-Content runtime/archives.json -Encoding ASCII
 if ($DataOnly) {return}
+& "$PSScriptRoot\windows\training-tools.ps1" -InstallTools:$InstallTools
 if (!(Test-Path runtime/dotnet/dotnet.exe)) {
     Invoke-WebRequest -UseBasicParsing https://dot.net/v1/dotnet-install.ps1 -OutFile runtime/dotnet-install.ps1
     & ./runtime/dotnet-install.ps1 -Version 8.0.428 -InstallDir "$PSScriptRoot\runtime\dotnet" -NoPath
 }
-rustup toolchain install 1.98.0 --profile minimal
-if ($LASTEXITCODE) {throw 'rustup failed'}
-if (!(Test-Path .venv/Scripts/python.exe)) {uv venv --python 3.12 .venv}
+rustup.exe toolchain install 1.98.0 --profile minimal --no-self-update
+if ($LASTEXITCODE) {throw 'Rustup was found, but installing Rust 1.98.0 failed. See the download or installation error above.'}
 $env:UV_HTTP_TIMEOUT=600
-uv pip install --python .venv/Scripts/python.exe -r requirements.txt --torch-backend cu128
+if (!(Test-Path .venv/Scripts/python.exe)) {
+    uv.exe venv --python 3.12 .venv
+    if ($LASTEXITCODE) {throw 'Could not create the Python 3.12 environment'}
+}
+uv.exe pip install --python .venv/Scripts/python.exe -r requirements.txt --torch-backend cu128
 if ($LASTEXITCODE) {throw 'Python environment setup failed'}
 & ./build.ps1 -Stack -Viewer:(!$Headless) -Agent
 if ($Ice) {
