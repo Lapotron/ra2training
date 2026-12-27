@@ -270,15 +270,21 @@ def prepare(args, pool=None, restored=None):
     env.pop("VERA20K_SPAWN_LEAVE_AT_FRAME", None)
     if getattr(args, "timed", False):
         env["VERA20K_SPAWN_LEAVE_AT_FRAME"] = str(arena.FRAME_LIMIT)
+    env.pop("ICE_DISPLAY_PROBE", None)
     env.pop("ICE_TEST_MATCH", None)
     env.pop("VERA20K_SPAWN_HIDDEN_WINDOW", None)
     if restored:
         source = folder / "resume.json"
         source.write_bytes(restored["data"])
-        env.update(ICE_RESUME_SHA=digest(source), VERA20K_SPAWN_HIDDEN_WINDOW="1")
+        # VERA allocates an offscreen render target for HIDDEN_WINDOW at startup.
+        # Showing that HWND later cannot turn it into a presentable game.
+        env["ICE_RESUME_SHA"] = digest(source)
     if args.smoke:
-        env.update(ICE_TEST_MATCH="1", VERA20K_SPAWN_HIDDEN_WINDOW="1",
-                   VERA20K_SPAWN_LEAVE_AT_FRAME=str(args.smoke))
+        env.update(ICE_TEST_MATCH="1", VERA20K_SPAWN_LEAVE_AT_FRAME=str(args.smoke))
+        if args.display_test:
+            env["ICE_DISPLAY_PROBE"] = "1"
+        else:
+            env["VERA20K_SPAWN_HIDDEN_WINDOW"] = "1"
     return folder, env
 
 
@@ -295,6 +301,30 @@ def verdict(raw, returncode, frame_limit=None):
                 reason="maxFrames reached" if outcome == "draw" else "native")
 
 
+def check_game_frame(path):
+    """Verify that VERA's own post-recovery PCX contains a nonblank game frame."""
+    pixels = path.read_bytes()
+    if len(pixels) < 128 or pixels[:4] != b"\x0a\x05\x01\x08" or pixels[65] != 3:
+        raise ValueError("Expected an RGB game screenshot")
+    width = 1 + int.from_bytes(pixels[8:10], "little")
+    height = 1 + int.from_bytes(pixels[10:12], "little")
+    stride = int.from_bytes(pixels[66:68], "little")
+    if not 0 < width <= stride:
+        raise ValueError("Invalid PCX dimensions")
+    count = 0
+    levels = set()
+    stream = iter(memoryview(pixels)[128:])
+    for code in stream:
+        length, value = (code & 63, next(stream, None)) if code >= 192 else (1, code)
+        if length == 0 or value is None:
+            raise ValueError("Incomplete PCX data")
+        count += length
+        levels.add(value)
+    if count != height * stride * 3 or len(levels) < 32 or max(levels) - min(levels) < 64:
+        raise ValueError("Blank or incomplete game frame")
+    return width, height
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
@@ -309,8 +339,12 @@ def main(argv=None):
                         help=", ".join(f"{i} {name}" for i, name in enumerate(COUNTRIES)))
     parser.add_argument("--reverse", action="store_true", help="Swap the two starts")
     parser.add_argument("--speed", type=int, choices=range(7), default=2)
-    parser.add_argument("--smoke", type=int, default=0, help="Invisible test match, leave at this frame")
+    parser.add_argument("--smoke", type=int, default=0, help="Test match for this many frames (normally hidden)")
+    parser.add_argument("--display-test", action="store_true",
+                        help="With --resume and --smoke, verify a real window and capture a game frame")
     args = parser.parse_args(argv)
+    if args.display_test and (not args.resume or args.smoke < 256):
+        parser.error("Use --display-test with --resume MATCH --smoke 512")
     if not 0 <= args.smoke < arena.FRAME_LIMIT:
         parser.error(f"--smoke must be between 0 and {arena.FRAME_LIMIT - 1}")
     if not arena.HOST.is_file() or not arena.GAME.is_dir():
@@ -355,7 +389,7 @@ def main(argv=None):
     command = [build.CLIENT, "-SPAWN", "-WIN"]
     stop = threading.Event()
     if restored:
-        print(f"Rebuilding {restored['parent']} before opening the window...", flush=True)
+        print(f"Rebuilding {restored['parent']}. Controls unlock when the recovery percentage disappears.", flush=True)
         threading.Thread(target=show_progress, args=(folder, stop), daemon=True).start()
     try:
         with (folder / "client.log").open("wb") as log:
@@ -384,6 +418,12 @@ def main(argv=None):
         if (not ticks or max(ticks) < target - 256 or (target > 256 and "NACNST" not in trace)
                 or raw["exit_code"] != result.returncode or raw["frames"] < target):
             raise RuntimeError(f"Missing opponent progress. See {path}")
+        if args.display_test:
+            present = folder / "window-presented.txt"
+            if not present.is_file() or present.read_text() != "presented":
+                raise RuntimeError("The resumed game never presented to a display surface")
+            width, height = check_game_frame(folder / "SCRN0000.pcx")
+            print(f"Verified window presentation and a nonblank {width} x {height} game frame")
         print("Verified a live opponent through frame", max(ticks), "with result", raw["result"])
     else:
         report = verdict(raw, result.returncode, limit)

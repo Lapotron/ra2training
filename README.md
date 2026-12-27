@@ -73,17 +73,22 @@ To choose an older game, run `Fight-Ice.cmd --resume MATCH` from `superai`.
 Replace `MATCH` with the folder name under `runs\challenges` or its full quoted path.
 Keep the original result, map, spawn settings, replay and model files.
 
-The console reports progress while the client reconstructs the game offscreen.
-The controller observes the original battle again to rebuild its memory.
-The engine checks the original simulation hashes and verifies the forced exit
-on a copy. Once the window opens, you control your original side just before
-that exit. Play continues without a time limit in a new folder. The original
-draw stays in the match history. This requires an intact timed challenge replay
-with a recorded pre-exit hash. It cannot recover a crash or a normal defeat.
+The game opens a normal window and shows recovery progress in the title bar.
+The opening position stays still while the controller observes the recorded
+battle again to rebuild its memory. The engine checks the simulation hashes
+and verifies the forced exit on a copy. When the progress indicator clears,
+you control your original side just before that exit. Play continues without
+a time limit in a new folder. The original draw stays in the match history.
+Recovery requires an intact timed challenge replay with a recorded pre-exit
+hash. It cannot recover a crash or a normal defeat.
 
 The game saves the replay, result and controller log in
 `runs\challenges\<match>\`. You can run an invisible 1,024-frame test using
-`Fight-Ice.cmd --smoke 1024 --speed 0`. Test files stay under `runtime\challenge`.
+`Fight-Ice.cmd --smoke 1024 --speed 0`. To check window presentation after
+recovery, run
+`Fight-Ice.cmd --resume last-draw --smoke 512 --display-test`. This opens a
+visible test window, captures a frame of the game and exits automatically.
+Test files stay under `runtime\challenge`.
 
 ## Start remote Ice self-play and the dashboard
 

@@ -43,6 +43,19 @@ class ChallengeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             fight_ice.verdict(dict(mode="single", result="draw", exit_code=12, frames=60000), 12)
 
+    def test_visible_recovery_rejects_blank_or_truncated_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frame = Path(tmp) / "SCRN0000.pcx"
+            header = bytearray(128)
+            header[:4] = bytes((10, 5, 1, 8))
+            header[8], header[65], header[66] = 63, 3, 64
+            for data in (bytes([224, 255]) * 6, bytes([224, 1]) * 6, bytes([216]), bytes(range(190))):
+                frame.write_bytes(header + data)
+                with self.assertRaises(ValueError):
+                    fight_ice.check_game_frame(frame)
+            frame.write_bytes(header + bytes(range(96)) * 2)
+            self.assertEqual(fight_ice.check_game_frame(frame), (64, 1))
+
     def test_invalid_results(self):
         for result, code, frame in (("draw", 12, 59999), ("quit", 0, 60000),
                                     ("lost", 0, 100), ("disconnected", 13, 100)):
@@ -142,6 +155,14 @@ class PoolChallengeTest(unittest.TestCase):
         branch.write_text(json.dumps(log))
         restored = fight_ice.recovery("test")
         self.assertEqual(fight_ice.recovery("last-draw"), restored)
+        with patch.object(fight_ice, "player", return_value=(None, "net", "book")), \
+                patch.dict(fight_ice.os.environ, VERA20K_SPAWN_HIDDEN_WINDOW="1", ICE_DISPLAY_PROBE="1"):
+            args = SimpleNamespace(side=0, reverse=True, speed=2, version="v0047", smoke=0, display_test=False)
+            target, env = fight_ice.prepare(args, restored=restored)
+            self.assertNotIn("VERA20K_SPAWN_HIDDEN_WINDOW", env)
+            self.assertNotIn("VERA20K_SPAWN_LEAVE_AT_FRAME", env)
+            self.assertNotIn("ICE_DISPLAY_PROBE", env)
+            self.assertEqual(env["ICE_RESUME_SHA"], fight_ice.digest(target/"resume.json"))
         self.assertEqual((restored["side"],restored["reverse"],restored["seed"],restored["hash"]),(0,True,321,12))
         with self.assertRaises(ValueError):
             fight_ice.recovery(folder.parent)
