@@ -1,0 +1,18 @@
+{
+  "v0046": {
+    "revision": "cf172fc5da35b4cdf2ef223738e0f4527709c01c",
+    "ice-8m.pt": "f538790f6b640da8d5f1e61892414a717c5b6039711d1b58ae3a9c17a7be8fa5",
+    "ice-8m.book": "fa79e67b68167e925c538012558325c31fc3af7bdba295d0932fb62ceec2009c",
+    "policy": "6856969253b007a6bbba645de317507cf9d06aaa61f8ae8db4da430a2684bfde",
+    "updates": 1026,
+    "seed": 34600000
+  },
+  "v0047": {
+    "revision": "97301fb1bb3fed7d20a32a0a0a73891ec9c70295",
+    "ice-8m.pt": "d062aa95b69da677edea439ff879e2ca1c4263c669fe42ec4c36acdbf950fc3e",
+    "ice-8m.book": "fa79e67b68167e925c538012558325c31fc3af7bdba295d0932fb62ceec2009c",
+    "policy": "1821892575b21cb4409975291367777c643d1cb36c7b1b8835a6136a4ab49491",
+    "updates": 1044,
+    "seed": 34700000
+  }
+}

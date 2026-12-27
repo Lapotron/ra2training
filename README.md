@@ -117,6 +117,27 @@ monitor's **Last batch** collection times and frames per second over several
 full rounds to check sustained performance. You can switch back to
 `Start-SelfPlay.cmd` at any checkpoint.
 
+### Start self-play from the published v0047 checkpoint
+
+In an existing Git installation with CUDA, stop any active trainer at a
+round boundary. Run this in Command Prompt from the `superai` directory.
+
+```bat
+git pull --ff-only origin main && Start-Checkpoint.cmd --from v0047 --workers 32 --minutes 480
+```
+
+The launcher downloads and verifies the [v0047 release](https://huggingface.co/azuss2/ra2-ice-8m/tree/97301fb1bb3fed7d20a32a0a0a73891ec9c70295)
+without requiring a token. It checks the 8M player against a short verified
+game, opens a new dashboard on an available local port and uses the Intel
+tuner described above. Select **Ice Remote Self-play 8M (v0047)**. The first
+local checkpoint is v0000 with the published weights and all 1,044 inherited
+optimizer updates. Opponent history and Elo start fresh. Repeating the command
+resumes `runs\ice-remote-v0047` without changing any earlier league.
+
+Use `type nul > runs\ice-remote-v0047\STOP` to pause after the current round.
+Remove that marker when ready to resume. To upload this league's checkpoints
+separately, use `Sync-Checkpoints.cmd --run ice-remote-v0047` in another window.
+
 ## Sync completed remote checkpoints to Hugging Face
 
 Start a separate Command Prompt in the remote PC's `superai` folder. Leave the

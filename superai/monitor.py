@@ -1285,7 +1285,8 @@ def _unit_preflight(folder):
 TRAINING_RUNS = {"training": "campaign", "training-8m": "ice-8m", "training-battle": "ice-battle",
                  "training-rapid": "ice-rapid", "training-selfplay": "ice-selfplay",
                   "training-pairs": "ice-pairs", "training-map":"ice-map", "training-local":"local-ice",
-                  "training-remote": "ice-remote", "training-remote36": "ice-remote-v0036"}
+                  "training-remote": "ice-remote", "training-remote36": "ice-remote-v0036",
+                  "training-remote46": "ice-remote-v0046", "training-remote47": "ice-remote-v0047"}
 TRAINING_PREFIXES = {folder: source for source, folder in TRAINING_RUNS.items() if folder in WIDE_RUNS}
 
 
@@ -1722,7 +1723,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(503, "Status unavailable. Open /live for the direct training view.")
         elif path == "/live":
             body, kind = live_page(), "text/html"
-        elif path in ("/api/ice-pairs/elo", "/api/ice-map/elo", "/api/ice-remote/elo", "/api/ice-remote-v0036/elo"):
+        elif path in {f"/api/{name}/elo" for name in training_replays.PAIRED_RUNS}:
             # Rebuilding from new receipts should never block the live status stream.
             if not _ELO_LOCK.acquire(blocking=False):
                 return self.send_error(429)
