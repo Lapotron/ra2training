@@ -1,0 +1,8 @@
+# League settings and SDK checks pin the exact bytes of a number of source files.
+# Preserve those bytes when cloning with Windows Git's default autocrlf setting.
+* -text
+*.cmd text eol=crlf
+*.md text eol=lf
+*.ps1 text eol=crlf
+*.min.js -diff
+*.min.css -diff

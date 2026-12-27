@@ -1,0 +1,6 @@
+[submodule "ra-arena"]
+	path = ra-arena
+	url = https://github.com/kwadraten/ra-arena.git
+[submodule "vera20k"]
+	path = vera20k
+	url = https://github.com/YuriPlanet/vera20k.git

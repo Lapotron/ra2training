@@ -1,0 +1,9 @@
+runtime/
+web/node_modules/
+runs/
+.venv/
+.ruff_cache/
+__pycache__/
+*.pyc
+*.obj
+*.pdb

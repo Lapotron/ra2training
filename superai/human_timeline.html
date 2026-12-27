@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Iraq on Ice · Replay study</title>
+<style>/*STYLE*/</style>
+<style>
+:root{color-scheme:dark;--paper:#e7ebdb;--amber:#f3c452;--cold:#87cfee;--sage:#9ad878;--muted:#a1b1b3;--line:#384a50}
+body{margin:0;background:radial-gradient(ellipse at 20% -20%,#213339,transparent 52%),#0a1013;color:var(--paper);font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:auto;padding:22px clamp(14px,3vw,42px)}
+h1,h2,p{margin:0}h1{font-weight:650;letter-spacing:-1.2px;font-size:clamp(29px,4.5vw,42px)}
+h2{font-size:18px;font-weight:600}strong{color:var(--paper)}
+.eyebrow,.label,th,button,.value{font:600 12px/1.3 Consolas,monospace;letter-spacing:1px;text-transform:uppercase}
+.eyebrow{color:var(--amber);letter-spacing:2px}.eyebrow:before{content:"";display:inline-block;vertical-align:-1px;width:24px;height:11px;transform:skewX(-32deg);background:repeating-linear-gradient(90deg,#c5503f 0 5px,transparent 5px 8px);margin-right:10px}
+.label,th{color:var(--muted)}.value{font-size:22px;color:var(--amber);letter-spacing:0}
+.panel{border:1px solid var(--line);background:#101a1e;box-shadow:0 3px 12px #0003,inset 0 1px #60757b33;border-radius:3px}
+button{border:1px solid #485b61;background:linear-gradient(#2b3b41,#1b282e);color:var(--paper);padding:10px 14px;border-radius:2px;letter-spacing:.4px}
+button:hover{color:white;border-color:var(--cold)}button[aria-pressed=true]{color:var(--amber);border-color:#caa146;background:#302c1d}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cold);outline-offset:3px}
+#matches button{text-align:left;min-width:145px}#matches button span{display:block;font-size:16px;margin-top:3px}
+#result{background:#17272c;border-left:3px solid var(--sage)}.meta{font-size:13px;color:var(--muted)}
+.graph{height:165px;margin:6px 0}canvas{cursor:crosshair}
+#seek{flex:1;min-width:80px;accent-color:var(--amber);cursor:pointer}
+#position{display:inline-block;min-width:112px;text-align:right}
+#keys button{font-family:inherit;text-transform:none;font-size:13px;font-weight:500;padding:6px 10px}
+#keys{gap:7px}select{background:#0b1518;color:var(--paper);border:1px solid var(--line);border-radius:2px;padding:5px}
+#mission{margin-top:14px;padding:12px 14px;border-left:3px solid var(--cold);background:#1c2b31}
+#mission h3{font-size:15px;font-weight:600;margin:0;color:var(--cold)}
+#stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
+#stages button{font-size:13px;padding:7px 6px}
+#stages span{margin-left:8px;opacity:.8;font-size:12px}
+#defense{margin-top:14px;padding:12px 14px;border-left:3px solid var(--amber);background:#22251e}
+#defense h3{color:var(--amber);font-size:15px;margin:0;font-weight:600}
+#forts{display:grid;grid-template-columns:repeat(auto-fit,minmax(117px,1fr));gap:6px;margin:10px 0}
+#forts button{text-align:left;padding:7px 10px;font-size:12px}
+#forts button span{display:block;margin-top:3px;color:var(--muted);font-weight:400}
+#forts button[aria-pressed=true] span{color:var(--amber)}
+#defenseNote{color:#c5ccb9}
+#groups{margin-top:12px;border-top:1px solid #35484e;padding-top:10px}
+#linked{display:flex;flex-wrap:wrap;gap:8px 24px;margin:7px 0}
+#linked nav{display:flex;gap:5px;align-items:center}
+#linked strong{color:var(--cold);font:600 13px Consolas,monospace}
+#linked button{font-size:12px;padding:6px 10px;text-transform:none}
+#linked button span{display:inline-block;margin-left:6px;font-weight:400;opacity:.9}
+#limit{font-size:13px;margin:9px 0 0;color:#edaf94}
+.scroll{height:326px;overflow:auto;scrollbar-color:#425960 #0a1114}
+table{width:100%;font-size:14px}td,th{text-align:left;padding:7px 11px;border-bottom:1px solid #28373c}
+tbody tr:hover{background:#20363f}th{position:sticky;top:0;background:#18262b;z-index:1}
+td:first-child{color:var(--cold);font-family:Consolas,monospace}
+tr.active{background:#373326;color:#fbe3a0}td button{border:0;background:none;color:inherit;font:inherit;padding:0}
+#map{width:100%;height:232px;display:block}.legend{display:inline-block;height:9px;width:9px;margin:0 6px 0 0;background:var(--ink)}
+#caption{min-height:22px;font-size:14px;color:var(--amber)}
+@media(max-width:600px){td,th{padding:7px 5px;font-size:12px}.value{font-size:18px}#matches button{min-width:128px}button{padding:8px}#position{min-width:84px}.graph{height:150px}}
+@media(max-width:800px){#stages span{display:block;margin:4px 0 0}#stages button{font-size:11px;letter-spacing:0;padding:7px 2px}}
+@media(max-width:600px){#matches{width:100%}#matches button{flex:1 0 44%;min-width:88px;display:flex;justify-content:space-between;align-items:center;font-size:11px}#matches button span{font-size:13px;margin:0}#mission,#defense{padding:10px 8px}#stages{gap:3px}#forts{grid-template-columns:repeat(2,minmax(0,1fr))}#forts button{display:flex;align-items:center;justify-content:space-between;font-size:11px;padding:8px 6px;letter-spacing:0}#forts button span{margin:0}}
+@media(max-width:365px){#stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){#linked nav{width:100%}#linked strong{min-width:63px}#linked button{flex:1;padding:4px 3px}#linked button span{display:block;margin:2px 0 0}}
+</style>
+<script>/*CHART*/
+</script>
+</head>
+<body>
+<main>
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div><div class="eyebrow">VERA20K &nbsp; / &nbsp; Replay study</div><h1>Iraq on Ice</h1></div>
+  <nav id="matches" class="d-flex flex-wrap gap-2" aria-label="Select replay"></nav>
+</header>
+<div id="result" class="panel d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-2 mb-3"></div>
+<section class="panel p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+    <h2>Command timeline</h2>
+    <div class="meta">Orders per 1,000 frames · Click the chart or drag to inspect</div>
+  </div>
+  <div class="graph"><canvas id="chart" aria-label="Command batches by category and frame"></canvas></div>
+  <div class="d-flex align-items-center gap-2">
+    <button id="back" aria-label="Previous event">◀</button>
+    <input type="range" min="0" step="1" id="seek" aria-label="Replay frame">
+    <button id="next" aria-label="Next event">▶</button>
+    <output class="value" id="position" for="seek"></output>
+  </div>
+  <nav id="keys" class="d-flex flex-wrap mt-3" aria-label="Replay chapters"></nav>
+  <p id="limit" hidden></p>
+  <section id="defense" hidden aria-label="Defensive opening">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+      <h3>Defensive opening and expansion</h3>
+      <span class="meta" id="wallCount"></span>
+    </div>
+    <nav id="forts" aria-label="Defense and production orders"></nav>
+    <p class="meta" id="defenseNote"></p>
+  </section>
+  <section id="mission" hidden aria-label="Transport orders">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+      <h3>Transport and capture attempt</h3>
+      <span class="meta" id="moveCount"></span>
+    </div>
+    <nav id="stages" aria-label="Linked transport commands"></nav>
+    <p class="meta">The unit ordered to enter later received a capture order against the same target the carrier attacked. The orders alone cannot confirm boarding, unloading or capture.</p>
+  </section>
+  <section id="groups" hidden aria-label="Linked group orders">
+    <h2>Group orders after an attack</h2>
+    <div id="linked"></div>
+    <p class="meta"><span id="followUp"></span>Each row follows the same actors. An Enter order alone cannot confirm repair or boarding.</p>
+  </section>
+</section>
+<div class="row g-3">
+<section class="col-lg-7"><div class="panel h-100">
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center p-3">
+    <h2>Player orders <span id="count" class="meta"></span></h2>
+    <select id="filter" aria-label="Filter orders">
+      <option value="all">All orders</option><option value="build">Construction &amp; units</option>
+      <option value="place">Placements</option><option value="attack">Direct attacks</option>
+      <option value="harvest">Mining</option><option value="enter">Enter &amp; capture orders</option>
+      <option value="route">Linked transport orders</option>
+      <option value="repair">Repairs &amp; sales</option>
+    </select>
+  </div>
+  <div class="scroll" id="list"><table><thead><tr><th>Frame</th><th>Command</th><th>Detail</th><th>Group</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div></section>
+<section class="col-lg-5"><div class="panel h-100 p-3">
+  <h2>Ordered locations</h2>
+  <p class="meta mt-1">Cell coordinates through the selected frame</p>
+  <svg id="map" viewBox="0 0 420 244" role="img" aria-label="Placement, mining and movement destinations"></svg>
+  <div id="caption"></div>
+  <div class="d-flex flex-wrap gap-3 meta mt-2">
+    <span><i class="legend" style="--ink:#f3c452"></i>Placement</span>
+    <span><i class="legend" style="--ink:#9ad878"></i>Harvest</span>
+    <span><i class="legend" style="--ink:#87cfee"></i>Move</span>
+    <span id="routeLegend" hidden><i class="legend" style="--ink:#ed9877"></i>Carrier orders</span>
+  </div>
+  <p class="meta mt-2">Dots show ordered destinations. They do not establish unit positions or successful construction.</p>
+</div></section>
+</div>
+<footer class="meta my-3">
+  <p id="settings"></p>
+  <p class="mt-1">Local demonstration only · Repeated queue clicks and cancellations are included. Groups count distinct actors sent the same order at the same time. Automatic mobile releases do not identify unit types.</p>
+</footer>
+</main>
+<script>
+"use strict";
+const games=/*GAMES*/;
+const $=id=>document.getElementById(id);
+const names={NACNST:"Construction Yard",NAPOWR:"Tesla Reactor",NAREFN:"Ore Refinery",NAWEAP:"War Factory",NAHAND:"Barracks",NARADR:"Radar",NATECH:"Battle Lab",NAINDP:"Industrial Plant",NANRCT:"Nuclear Reactor",NALASR:"Sentry Gun",NABNKR:"Battle Bunker",NAWALL:"Fortress Wall",HARV:"War Miner",APOC:"Apocalypse",HTNK:"Rhino",HTK:"Flak Track",FLAKT:"Flak Trooper",DRON:"Terror Drone",SENGINEER:"Engineer",DOG:"Attack Dog",NADEPT:"Service Depot",E2:"Conscript",TESLA:"Tesla Coil",SMCV:"Soviet MCV",NAFLAK:"Flak Cannon",BORIS:"Boris",DESO:"Desolator",SHK:"Tesla Trooper"};
+const labels={produce:"Queue",place:"Place",cancel_all:"Cancel all",cancel:"Cancel",release:"Auto release",capture:"Capture / occupy",enter:"Enter",attack:"Attack",move:"Move",harvest:"Harvest",deploy:"Deploy",unload:"Unload",sell:"Sell",repair:"Repair",idle:"Idle",suspend:"Pause"};
+const fmt=n=>Number(n).toLocaleString("en-US");
+const kind=e=>["produce","place","cancel","cancel_all","suspend","release"].includes(e.action)?"build":e.action==="capture"?"enter":e.action==="sell"?"repair":e.action;
+const detail=e=>[names[e.type]||e.type,e.x!=null?"("+e.x+", "+e.y+")":""].filter(Boolean).join(" · ");
+const label=e=>(e.planned?"Plan · ":"")+(labels[e.action]||e.action);
+function tag(name,content){const el=document.createElement(name);el.textContent=content;return el}
+function button(text,fn){const el=tag("button",text);el.onclick=fn;return el}
+const trainingLimit=50000;
+let game,chart,visible=[],selected=0,routeFrames=new Map();
+function jump(parent,name,frame,link=false){
+ const btn=button(name,()=>{
+    const filter=link?"route":"all";
+    if($("filter").value!==filter)applyFilter(filter);
+    go(frame);
+ });
+ btn.dataset.frame=frame;
+ btn.title="Frame "+fmt(frame);
+ if(link||parent==="forts"||typeof parent!=="string")btn.append(tag("span",fmt(frame)));
+ (typeof parent==="string"?$(parent):parent).append(btn);
+}
+function result(name,value){
+ const el=document.createElement("div");
+ const k=tag("div",name);k.className="label";const v=tag("strong",value);v.style.fontSize="18px";el.append(k,v);$("result").append(el);
+}
+function show(gameNo){
+ game=games[gameNo];const {scenario:s,groups:g}=game;
+ [...$("matches").children].forEach((el,i)=>el.setAttribute("aria-pressed",i===gameNo));
+ $("result").replaceChildren();
+ result(s.won?"Victory":"Match complete",(s.original_ai && s.difficulty==="Hard"?"Brutal ":s.difficulty+" ")+game.enemy);
+ result("Frames",fmt(s.frames));result("Kills / losses",s.kills+" / "+s.losses);
+ result("Group attacks",(g.multiple||0)+" of "+(g.ordinary_batches||0));
+ result("Harvest batches",game.events.filter(e=>e.action==="harvest").length);
+ result("Verified checks",game.checks);
+ const on=v=>v?"on":"off";
+ $("settings").textContent="Ice · Seed "+s.seed+" · Start "+s.start+" vs "+s.opponent_start+" · Crates "+on(s.options.crates)+" · Superweapons "+on(s.options.super_weapons)+" · Building queue "+on(s.building_queue)+" · Shroud "+on(s.options.shroud);
+ $("seek").max=s.frames;
+ $("keys").replaceChildren();$("stages").replaceChildren();$("forts").replaceChildren();
+ const route=game.transport;
+ routeFrames=new Map();
+ $("mission").hidden=$("routeLegend").hidden=!route;
+ const opt=$("filter").querySelector('[value="route"]');
+ opt.disabled=opt.hidden=!route;
+ if(route){
+    $("moveCount").textContent=route.moves.length+" carrier move orders";
+    for(const [name,frame] of [["Enter",route.enter],["Move",route.moves[0]],["Attack",route.attack],["Deploy",route.deploy],["Capture",route.capture]]){
+       routeFrames.set(frame,name.toLowerCase());
+       jump("stages",name,frame,true);
+    }
+    for(const frame of route.moves)routeFrames.set(frame,"move");
+ }
+ const chapters=[],forts=[],defense=game.defense;
+ $("defense").hidden=!defense;
+ if(defense){
+    const d=defense;
+    $("wallCount").textContent=d.walls.length+" wall orders before the first War Factory placement";
+    $("defenseNote").textContent="The Tesla Coil order was about "+d.distance+" cells from the first power plant order. The refinery order followed "+fmt(d.refinery-d.tesla)+" frames later, "+d.gap+" cells from the coil. Placement and queue orders do not confirm completion.";
+    forts.push(["First wall",d.walls[0]],["Bunker",d.bunker],["Remote Tesla",d.tesla],["Ore refinery",d.refinery]);
+ }
+ $("linked").replaceChildren();
+ $("followUp").textContent="";
+ $("groups").hidden=!game.regroups?.length;
+ for(const group of game.regroups||[]){
+    const nav=tag("nav","");
+    const title=group.size+" actors";
+    nav.setAttribute("aria-label",title);
+    nav.append(tag("strong",title));
+    for(const action of ["attack","move","enter"]){
+       if(group[action]!=null)jump(nav,labels[action],group[action]);
+    }
+    if(group.next_attack){
+       jump(nav,"With "+group.next_size,group.next_attack);
+       $("followUp").textContent+="All "+group.size+" received an attack order together again in a group of "+group.next_size+". ";
+    }
+    $("linked").append(nav);
+ }
+ for(const [name,act,type] of [["First miner","produce","HARV"],["Drone","produce","DRON"],["Bunker","place","NABNKR"],["Battle Lab","place","NATECH"],["Reactor","place","NANRCT"],["Apocalypse","produce","APOC"],["Industry","place","NAINDP"],["MCV","produce","SMCV"],["Engineer","produce","SENGINEER"],["First Rhino","produce","HTNK"],["Mining","harvest"]]){
+    const e=game.events.find(t=>t.action===act&&(!type||type===t.type));
+    if(!e||(defense&&type==="NABNKR"))continue;
+    if(defense&&["NATECH","NAINDP","APOC","SMCV"].includes(type)){
+       forts.push([type==="APOC"?"First APOC":name,e.frame]);
+    }else chapters.push([name,e.frame]);
+ }
+ const attacks=game.events.filter(e=>e.action==="attack"&&!e.planned);
+ const firstLarge=attacks.find(e=>e.actors>=16);
+ if(firstLarge)chapters.push(["First 16+ attack",firstLarge.frame]);
+ const largest=attacks.reduce((best,e)=>e.actors>(best?.actors||0)?e:best,null);
+ if(largest)chapters.push(["Largest attack · "+largest.actors,largest.frame]);
+ $("limit").hidden=s.frames<=trainingLimit;
+ if(s.frames>trainingLimit){
+    chapters.push(["50k cutoff",trainingLimit]);
+    $("limit").textContent=attacks.filter(e=>e.frame>trainingLimit).length+" of "+attacks.length+" direct attack batches came after the "+fmt(trainingLimit)+"-frame training cutoff.";
+ }
+ chapters.sort((a,b)=>a[1]-b[1]).forEach(([name,frame])=>jump("keys",name,frame));
+ forts.sort((a,b)=>a[1]-b[1]).forEach(([name,frame])=>jump("forts",name,frame));
+ jump("keys","End",s.frames);
+ const chapter=defense?.tesla??chapters.find(([name])=>name==="Battle Lab")?.[1]??route?.enter??chapters[0]?.[1]??0;
+ makeChart();applyFilter("all");go(chapter);
+}
+
+function makeChart(){
+ chart?.destroy();
+ const colors=["#f3c452","#88cbea","#9ad878","#e37d5f","#b4acdd"];
+ const stacks=["Production & place","Move","Harvest","Attack","Other"].map((label,i)=>({
+     label,backgroundColor:colors[i],barPercentage:.90,categoryPercentage:1,
+     data:Array.from({length:Math.ceil(game.scenario.frames/1000)},(_,j)=>({x:j*1000+500,y:0}))}));
+ for(const e of game.events){
+    const k=({attack:3,harvest:2,move:1,build:0})[kind(e)]??4;
+    stacks[k].data[Math.floor((e.frame-1)/1000)].y++;
+ }
+ const cursor={id:"cursor",afterDraw(c){
+   const ctx=c.ctx,x=c.scales.x.getPixelForValue(selected);
+   if(game.scenario.frames>trainingLimit){
+      const cutoff=c.scales.x.getPixelForValue(trainingLimit);
+      ctx.save();ctx.strokeStyle="#edaf94";ctx.setLineDash([4,3]);
+      ctx.beginPath();ctx.moveTo(cutoff,c.chartArea.top);ctx.lineTo(cutoff,c.chartArea.bottom);ctx.stroke();ctx.restore();
+   }
+   ctx.save();ctx.strokeStyle="#fcfbed";ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(x,c.chartArea.top);ctx.lineTo(x,c.chartArea.bottom);ctx.stroke();ctx.restore()
+ }};
+ chart=new Chart($("chart"),{type:"bar",plugins:[cursor],data:{datasets:stacks},
+   options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+     plugins:{legend:{position:"top",labels:{color:"#d0d8d5",boxWidth:10,boxHeight:10,padding:12}},
+              tooltip:{callbacks:{title:items=>{const i=items[0].dataIndex;return "Frames "+fmt(1000*i+1)+" – "+fmt(Math.min(1000*(i+1),game.scenario.frames))}}}},
+     scales:{x:{type:"linear",min:0,max:game.scenario.frames,offset:false,stacked:true,grid:{display:false},ticks:{color:"#a0b2b6",maxTicksLimit:8,callback:v=>v>=1000?Math.round(v/1000)+"k":v}},
+             y:{beginAtZero:true,stacked:true,grid:{color:"#2b3c41"},ticks:{color:"#a0b2b6",maxTicksLimit:4}}},
+     onClick:(e,_,c)=>go(c.scales.x.getValueForPixel(e.x))}});
+}
+function applyFilter(filter){
+ $("filter").value=filter;
+ visible=game.events.filter(e=>filter==="all"||filter===e.action||filter===kind(e)||
+   (filter==="route"&&routeFrames.get(e.frame)===e.action));
+ $("count").textContent=" · "+visible.length;
+ const frag=document.createDocumentFragment();
+ for(const e of visible){
+    const row=document.createElement("tr");
+    const td=document.createElement("td");td.append(button(fmt(e.frame),()=>go(e.frame)));
+    row.append(td,tag("td",label(e)),tag("td",detail(e)||"—"),tag("td",e.actors||"—"));
+    frag.append(row)
+ }
+ $("rows").replaceChildren(frag);
+}
+function drawMap(){
+ const svg=$("map");
+ const NS="http://www.w3.org/2000/svg";
+ function shape(kind,attrs,tip){
+    const el=document.createElementNS(NS,kind);
+    for(const [key,v] of Object.entries(attrs))el.setAttribute(key,v);
+    if(tip){const info=document.createElementNS(NS,"title");info.textContent=tip;el.append(info)}
+    svg.append(el);return el;
+ }
+ svg.replaceChildren();
+ // Rotate map coordinates the same way as an isometric battlefield.
+ const loc=game.events.filter(e=>e.x!=null&&e.y!=null);
+ const x=e=>e.x-e.y,y=e=>(e.x+e.y)*.5;
+ const xs=loc.map(x),ys=loc.map(y),midX=(Math.min(...xs)+Math.max(...xs))/2,midY=(Math.min(...ys)+Math.max(...ys))/2;
+ const zoom=Math.min(390/Math.max(100,Math.max(...xs)-Math.min(...xs)),214/Math.max(60,Math.max(...ys)-Math.min(...ys)));
+ const project=e=>[210+(x(e)-midX)*zoom,122+(y(e)-midY)*zoom];
+ for(let i=0;i<=200;i+=20){
+   for(const side of [0,1]){
+     const g=j=>project(side?{x:i,y:j}:{x:j,y:i});
+     const [x1,y1]=g(0),[x2,y2]=g(200);
+     shape("line",{x1,y1,x2,y2,stroke:"#2b3a3f","stroke-width":1});
+   }
+ }
+ for(const action of ["move","place","harvest"])for(const e of loc){
+   if(e.action!==action||e.frame>selected)continue;
+   const [cx,cy]=project(e),active=e.frame===selected;
+   const linked=action==="move"&&routeFrames.get(e.frame)==="move";
+   const fill=linked?"#ed9877":{move:"#87cfee",place:"#f3c452",harvest:"#9ad878"}[action];
+   const dot=shape("circle",{cx,cy,r:active?6:action==="move"?2.4:4,fill,opacity:active?1:action==="move"?.55:.92,stroke:active?"white":"#152026"},
+     fmt(e.frame)+" · "+label(e)+" · "+detail(e));
+   dot.style.cursor="pointer";dot.onclick=()=>{applyFilter("all");go(e.frame)}
+ }
+ // Label the paired requests only at their own chapter. A later command
+ // never adds a marker to an earlier view.
+ const d=game.defense;
+ if(d && selected>=d.tesla && selected<=d.refinery){
+    for(const [frame,name,offset] of [[d.tesla,"Tesla Coil",-24],[d.refinery,"Refinery",25]]){
+       if(frame>selected)continue;
+       const placement=loc.find(e=>e.action==="place"&&e.frame===frame);
+       if(!placement)continue;
+       const [cx,cy]=project(placement),dir=cx>307?-1:1;
+       const endX=cx+dir*14,endY=Math.min(232,Math.max(14,cy+offset));
+       shape("line",{x1:cx,y1:cy,x2:endX,y2:endY,stroke:"#ffdf88","pointer-events":"none"});
+       shape("text",{x:endX+dir*4,y:endY+4,fill:"#ffdf88",stroke:"#101a1e","stroke-width":4,
+          "paint-order":"stroke","font-size":14,"font-weight":600,"text-anchor":dir<0?"end":"start",
+          "pointer-events":"none"}).textContent=name;
+    }
+ }
+ const last=loc.filter(e=>e.frame<=selected).at(-1);
+ $("caption").textContent=last?"Last location · "+fmt(last.frame)+" · "+label(last)+" "+detail(last):"No destination orders yet";
+}
+function go(t){
+ selected=Math.max(0,Math.min(game.scenario.frames,Math.round(t)));
+ $("position").textContent=fmt(selected);$("seek").value=selected;
+ for(const b of document.querySelectorAll("button[data-frame]"))b.setAttribute("aria-pressed",Number(b.dataset.frame)===selected);
+ let i=visible.findIndex(e=>e.frame>=selected);
+ if(i<0)i=visible.length-1;
+ const rows=$("rows").children,list=$("list");
+ for(const row of $("rows").querySelectorAll(".active"))row.classList.remove("active");
+ if(i>=0){
+   for(let j=i;j<visible.length&&visible[j].frame===selected;j++)rows[j].classList.add("active");
+   list.scrollTop=rows[i].offsetTop-rows[0].offsetTop-list.clientHeight*.32;
+ }
+ drawMap();chart.draw()
+}
+// Each country tab can be opened directly, including on a disconnected PC.
+const slugs=games.map((g,i)=>games.slice(0,i).some(prev=>prev.enemy===g.enemy)?
+   g.enemy.toLowerCase()+"-"+(i+1):g.enemy.toLowerCase());
+function openTab(){
+ const index=slugs.indexOf(location.hash.slice(1).toLowerCase());
+ const i=index<0?games.length-1:index;
+ if(game!==games[i])show(i);
+}
+games.forEach((g,i)=>{
+ const btn=button("Replay "+String(i+1).padStart(2,"0"),()=>{
+    location.hash=slugs[i];
+    show(i);
+ });
+ btn.append(tag("span","vs "+g.enemy));$("matches").append(btn);
+});
+$("seek").oninput=e=>go(e.target.value);
+$("back").onclick=()=>go(visible.findLast(e=>e.frame<selected)?.frame??0);
+$("next").onclick=()=>go(visible.find(e=>e.frame>selected)?.frame??game.scenario.frames);
+$("filter").onchange=e=>{applyFilter(e.target.value);go(selected)};
+window.addEventListener("hashchange",openTab);
+openTab();
+</script>
+</body>
+</html>

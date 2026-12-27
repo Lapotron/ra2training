@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>SuperAI · Training monitor</title>
+    <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/vendor/bootstrap.bundle.min.js" defer></script>
+    <script src="/vendor/chart.umd.min.js" defer></script>
+    <script src="/guide.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <linearGradient id="steel" x2="0" y2="1">
+                <stop stop-color="#fff7be" />
+                <stop offset=".55" stop-color="#c59336" />
+                <stop offset="1" stop-color="#674518" />
+              </linearGradient>
+              <linearGradient id="ruby" x2=".3" y2="1">
+                <stop stop-color="#ff6e3b" />
+                <stop offset=".48" stop-color="#d72818" />
+                <stop offset="1" stop-color="#630d08" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M3 12h42l-5 7H8zm3 10h36l-4 5H10zm5 8h26l-5 5H16z"
+              fill="url(#steel)"
+              stroke="#191500"
+            />
+            <path
+              d="M24 2l6 14 15 1-12 10 4 16-13-9-13 9 4-16L3 17l15-1z"
+              stroke="#2a1205"
+              stroke-width="5"
+            />
+            <path
+              d="M24 2l6 14 15 1-12 10 4 16-13-9-13 9 4-16L3 17l15-1z"
+              fill="url(#ruby)"
+              stroke="url(#steel)"
+              stroke-width="2.5"
+            />
+            <path d="m24 6 4 12 12 .6-16 5L8 18.6 20 18z" fill="#fa673a" opacity=".52" /></svg
+          ><span>SuperAI</span>
+        </div>
+        <nav class="nav" role="tablist">
+          <a data-bs-toggle="tab" class="active" role="tab" href="#training">Training</a
+          ><a data-bs-toggle="tab" role="tab" href="#evaluation">Evaluation</a
+          ><a data-bs-toggle="tab" role="tab" href="#replays">Replays</a>
+        </nav>
+        <div class="connection">
+          <i></i><span id="connection">Connecting</span
+          ><button id="refresh" class="icon" title="Refresh now" aria-label="Refresh now">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 4v6h-6M3 20v-6h6M4 10a8.2 8.2 0 0 1 14-4l3 4M3 14l3 4a8.2 8.2 0 0 0 14-4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="banner" role="alert" hidden></div>
+      <section class="heading">
+        <div>
+          <div class="overline">RA ARENA <span>/</span> YURI’S REVENGE</div>
+          <h1 id="title">Training overview</h1>
+        </div>
+        <div class="controls tools">
+          <div class="controls" id="picker">
+            <label for="run">Run</label
+            ><select class="form-select" id="run"></select>
+          </div>
+          <button class="command manual" id="manual" data-help="" aria-controls="guide"><span aria-hidden="true">?</span> Field guide</button>
+        </div>
+      </section>
+      <div class="tab-content">
+        <div id="training" class="tab-pane active" role="tabpanel">
+          <div id="status"></div>
+          <section class="row row-cols-2 row-cols-lg-4 g-3 mb-3" id="metrics"></section>
+          <div id="freshness"></div>
+          <div class="grid">
+            <section class="panel chart">
+              <div class="section">
+                <h2>Policy performance</h2>
+                <div class="segments btn-group" role="group" aria-label="Chart metric">
+                  <button id="ice-rate" data-key="ice_rate" hidden>Ice</button>
+                  <button data-key="train_score" class="selected">Score</button
+                  ><button data-key="value_loss">Value loss</button
+                  ><button data-key="entropy">Entropy</button
+                  ><button id="sim-fps" data-key="fps" hidden>FPS</button>
+                </div>
+              </div>
+              <div id="plot">
+                <canvas id="policy" role="img" aria-label="Metric by model version"></canvas>
+              </div>
+              <p id="caption"></p>
+            </section>
+            <section class="panel" id="devices"></section>
+          </div>
+          <section id="ice-elo" class="panel mb-3" aria-labelledby="elo-title" hidden>
+            <div class="section flex-wrap">
+              <div>
+                <h2 id="elo-title">Self-play Elo · Ice</h2>
+                <small id="elo-status" role="status">Reading paired results…</small>
+              </div>
+              <div id="elo-options" class="controls" hidden>
+                <label for="elo-pool" title="Only players connected by common opponents share a rating scale.">Rating pool</label>
+                <select id="elo-pool" class="form-select form-select-sm" aria-describedby="elo-rule"></select>
+                <button id="elo-refresh" type="button" class="command">Refresh Elo</button>
+              </div>
+            </div>
+            <div id="elo-latest" aria-live="polite" hidden></div>
+            <div id="elo-starts" hidden>
+              <small id="elo-coverage"></small>
+              <div class="row g-2" id="elo-start-rows"></div>
+            </div>
+            <p id="elo-rule">Compare ratings only within the selected pool. Each model, country and strategy has its own rating.</p>
+            <div id="elo-list" class="table-responsive" hidden>
+              <table class="table table-hover align-middle mb-0" aria-label="Ratings in the selected self-play pool">
+                <thead><tr>
+                  <th scope="col">Player</th>
+                  <th scope="col"><abbr title="Each player starts at 1,500. Higher ratings indicate stronger results in this pool.">Elo</abbr></th>
+                  <th scope="col"><abbr title="Wins, draws and losses across the rated games.">W / D / L</abbr></th>
+                  <th scope="col"><abbr title="Matched Ice seeds. Each pair includes one game at each start.">Pairs</abbr></th>
+                </tr></thead>
+                <tbody id="elo-rows"></tbody>
+              </table>
+            </div>
+            <div class="section flex-wrap mt-2">
+              <small id="elo-note"></small>
+              <button id="elo-toggle" class="command" type="button" hidden aria-controls="elo-list" aria-expanded="false"></button>
+            </div>
+            <details class="mt-2">
+              <summary>How ratings work</summary>
+              <p>Ratings start at 1,500. Each seed updates Elo once with K = 24, using the average score from both starts. A win earns one point and a draw earns half. Ratings stay provisional until 12 seed pairs.</p>
+              <p>Ratings update when a full training round is saved. That round rates the player that collected its games. The newly trained player enters the next round.</p>
+              <p>Matches between identical weights and incomplete pairs are excluded. These self-play ratings have no effect on promotion or native Brutal results.</p>
+              <small id="elo-excluded"></small>
+            </details>
+          </section>
+          <div id="workers"></div>
+          <div id="ice-detail"></div>
+          <div id="speed"></div>
+          <section class="panel mb-3">
+            <div class="section">
+              <h2>Machine activity</h2>
+              <small>Live samples · last 4 minutes</small>
+            </div>
+            <div class="position-relative mt-2" style="height: 200px">
+              <canvas id="usage" role="img" aria-label="CPU and GPU utilization over time"></canvas>
+            </div>
+            <p>System load includes other programs. Hardware samples are about 2.5 seconds apart while the monitor is open. Short learning updates can fall between samples.</p>
+          </section>
+          <div id="history"></div>
+        </div>
+        <div id="evaluation" class="tab-pane" role="tabpanel"></div>
+        <div id="replays" class="tab-pane" role="tabpanel">
+          <section class="panel">
+            <div class="replay-scope" role="group" aria-label="Replay collection">
+              <button id="regular-games" aria-pressed="true">Match archive</button>
+              <button id="training-games" aria-pressed="false">Training rounds</button>
+              <button id="field-games" aria-pressed="false">A/B trials</button>
+            </div>
+            <p id="frame-limit-note" class="blue" hidden></p>
+            <p id="archive-note">Development matches run every third checkpoint. Open Training rounds for the games behind each checkpoint.</p>
+            <div id="round-controls" hidden>
+              <label for="training-round">Checkpoint</label>
+              <select id="training-round" class="form-select" aria-label="Training checkpoint">
+                <option value="0">Follow latest</option>
+              </select>
+              <span id="round-info" role="status"></span>
+            </div>
+            <p id="round-note" hidden>Each round appears once its checkpoint is saved. Verify &amp; watch checks the recording in VERA before opening the viewer. This can take a minute.</p>
+            <p id="round-status" class="blue" role="status" hidden></p>
+            <p id="field-note" class="blue" hidden>
+              Diagnostics only. These experiments do not change the active player or count toward qualification.
+              The baseline button plays the same opponent, seed and start.
+            </p>
+            <p id="field-message" role="status" hidden></p>
+            <div class="section filters">
+              <h2 id="num"></h2>
+              <div class="controls">
+                <select id="role" aria-label="Filter by player">
+                  <option value="">All players</option>
+                </select>
+                <select id="field-panel" aria-label="Filter by experiment panel" hidden>
+                  <option value="">All panels</option>
+                  <option value="squad">Squad diagnostics · Ice</option>
+                  <option value="practice">Practice</option>
+                  <option value="screen">Screen</option>
+                  <option value="confirm">Confirmation</option>
+                </select>
+                <select id="map" aria-label="Filter by map">
+                  <option value="">All maps</option>
+                  <option value="ice-north">Ice · north</option>
+                  <option value="egypt">Tour of Egypt</option>
+                  <option value="patrol">Dune Patrol</option>
+                  <option value="urban">Urban Rush</option>
+                  <option value="ice-cross">Ice · alternate</option>
+                  <option value="dune">Dune</option>
+                  <option value="ice">Ice</option>
+                  <option value="hail-mary">Hail Mary</option>
+                </select>
+                <select id="enemy" aria-label="Filter by opponent">
+                  <option value="">All opponents</option>
+                  <option value="brutal-france">Brutal France</option>
+                  <option value="brutal-libya">Brutal Libya</option>
+                  <option value="brutal-america">Brutal America</option>
+                  <option value="brutal-iraq">Brutal Iraq</option>
+                  <option value="brutal-yuri">Brutal Yuri</option>
+                  <option value="baseline">Scripted Iraq</option>
+                </select>
+                <select id="result" aria-label="Filter by result">
+                  <option value="">All results</option>
+                  <option value="1">Win</option>
+                  <option value="0.5">Draw</option>
+                  <option value="0">Loss</option>
+                </select>
+              </div>
+            </div>
+            <section id="latest-replay" aria-label="Latest replay" hidden></section>
+            <p>
+              In the VERA viewer, hold the mouse wheel down and move the pointer to scroll the map.
+              Move farther for faster scrolling. Release to stop.
+              Drag the timeline to seek. Space pauses, S changes speed, M sets a bookmark and Esc exits.
+            </p>
+            <div id="list"></div>
+          </section>
+        </div>
+      </div>
+      <footer><span>SuperAI &nbsp;·&nbsp; Local training monitor</span><span id="timestamp"></span></footer>
+    </main>
+    <aside id="guide" class="offcanvas offcanvas-end" tabindex="-1" aria-labelledby="guide-title">
+      <div class="offcanvas-header">
+        <div><div id="guide-context" class="overline">SUPERAI</div><h2 id="guide-title">Field guide</h2></div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close panel"></button>
+      </div>
+      <div id="guide-tools">
+        <label for="guide-query" class="visually-hidden">Find a parameter or unit</label>
+        <input class="form-control" id="guide-query" type="search" placeholder="Find a metric, unit or abbreviation" autocomplete="off" />
+        <div id="guide-chapters" class="d-flex flex-wrap gap-1"></div>
+      </div>
+      <div id="guide-body" class="offcanvas-body"></div>
+    </aside>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
