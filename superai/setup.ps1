@@ -1,4 +1,4 @@
-param([string]$GameDir=$env:RA2_DIR,[switch]$DataOnly,[switch]$Ice,[switch]$Headless,[switch]$InstallTools)
+param([string]$GameDir=$env:RA2_DIR,[switch]$DataOnly,[switch]$Ice,[switch]$Headless,[switch]$InstallTools,[switch]$InstallMSVC)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if (!$GameDir) { throw 'Pass -GameDir or set RA2_DIR to your YR installation.' }
@@ -21,6 +21,7 @@ foreach($name in $files) {
 }
 Get-ChildItem $yr -File | Get-FileHash | Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash | ConvertTo-Json | Set-Content runtime/archives.json -Encoding ASCII
 if ($DataOnly) {return}
+& "$PSScriptRoot\windows\msvc.ps1" -InstallMSVC:$InstallMSVC
 & "$PSScriptRoot\windows\training-tools.ps1" -InstallTools:$InstallTools
 if (!(Test-Path runtime/dotnet/dotnet.exe)) {
     Invoke-WebRequest -UseBasicParsing https://dot.net/v1/dotnet-install.ps1 -OutFile runtime/dotnet-install.ps1

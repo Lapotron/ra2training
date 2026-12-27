@@ -2,6 +2,7 @@ param([switch]$Field,[switch]$Mining,[switch]$Combat,[switch]$Budget,[switch]$Te
 # Isolated V1 build. The campaign actor and the shared SDK are never modified.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+& "$root\windows\msvc.ps1"
 $dir = New-Item -ItemType Directory -Path "$root\runtime\campaign-io\$([guid]::NewGuid().ToString('N').Substring(0,10))"
 Push-Location $root
 try {
@@ -16,10 +17,6 @@ source = '#include "campaign_input.hpp"\n' + source.replace(after, after+'\n    
 Path(sys.argv[1], 'ra_arena_bot.hpp').write_text(source,encoding='utf-8')
 '@ | & "$root\.venv\Scripts\python.exe" - $dir.FullName
     if ($LASTEXITCODE -ne 0) { throw 'SDK generation failed' }
-    if (!(Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-        $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-    }
     if ($Tactics) {
         if (!$Field -or !$Assault) {throw 'The skirmish policy requires -Field -Assault'}
         & "$root\.venv\Scripts\python.exe" -B -m gpu_sim.export $Tactics $dir.FullName

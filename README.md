@@ -7,8 +7,9 @@ The [GPU simulator](superai/gpu_sim/README.md) is a separate tactical experiment
 
 ## Install on a Windows training machine
 
-Use an **x64** Visual Studio installation with Desktop development with C++, Windows SDK
-and Git. For CUDA, install a compatible NVIDIA driver. Allow space for build
+Install Git. Use Visual Studio with Desktop development with C++ and the Windows SDK,
+or add `-InstallMSVC` to the setup command below to install missing build tools.
+For CUDA, install a compatible NVIDIA driver. Allow space for build
 artifacts and keep at least 21 GiB free for the trainer after setup. You need your own
 installed copy of Red Alert 2 and Yuri’s Revenge. Keep the game files outside the clone.
 
@@ -26,6 +27,13 @@ With `-InstallTools`, it downloads missing tools from the Rust and Astral releas
 checks their SHA-256 hashes, installs Rustup for the current user and places a
 portable uv under `superai\runtime\tools`. The PATH changes apply only to setup and
 its child processes. Omit the switch to require existing tools.
+
+Setup loads the x64 Visual Studio environment before Cargo starts. If the compiler,
+linker or SDK libraries are missing, `-InstallMSVC` downloads the Microsoft-signed
+Visual Studio 2022 Build Tools installer and requests administrator approval for
+the C++ workload and recommended components. It can also add the workload to
+existing 2022 Build Tools. If Windows requires a restart, restart and run setup
+again. After an interrupted build you can reuse the same checkout and game files.
 
 If you already cloned this repository, run `git submodule update --init --recursive`
 at the repository root. The two pinned checkouts are RA Arena and

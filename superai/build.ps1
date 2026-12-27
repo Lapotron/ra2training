@@ -1,6 +1,7 @@
 param([switch]$Stack, [switch]$Viewer, [switch]$Agent, [switch]$Test, [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Name='player')
 $ErrorActionPreference='Stop'
 $root=$PSScriptRoot
+& "$root\windows\msvc.ps1"
 $arena=(Resolve-Path "$root\..\ra-arena").Path
 $runtime=Join-Path $root 'runtime'
 New-Item -ItemType Directory -Force $runtime | Out-Null
@@ -23,10 +24,6 @@ try {
     & "$root\viewer.ps1"
   }
   if ($Agent -or $Test -or !($Stack -or $Viewer)) {
-    if (!(Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-      $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-      & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-    }
     Set-Location $runtime
     if ($Agent -or !$Test) {
       cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /permissive- /W4 "/I$arena\examples\cpp-sdk" "$root\agent\main.cpp" "/Fe:$runtime\$Name.exe"
