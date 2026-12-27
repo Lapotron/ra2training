@@ -1,5 +1,12 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+function timeoutSignal(ms) {
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) return AbortSignal.timeout(ms);
+  if (typeof AbortController === "undefined") return undefined;
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
 const esc = (x) =>
   String(x).replace(
     /[&<>"']/g,
@@ -124,7 +131,7 @@ function plot(rows) {
     $("caption").textContent = "Game workers are listed below.";
     return;
   }
-  const key = [active.name, metric, rows.length, rows.at(-1).version, rows.at(-1)[metric], omitted, iceOnly?.version].join(":");
+  const key = [active.name, metric, rows.length, rows.slice(-1)[0].version, rows.slice(-1)[0][metric], omitted, iceOnly?.version].join(":");
   if (chart?.key === key) return;
   chart?.destroy();
   const color = colors[{ ice_rate: "blue", train_score: "accent", value_loss: "blue", entropy: "green", fps: "gold" }[metric]];
@@ -197,7 +204,7 @@ function plot(rows) {
     },
   });
   chart.key = key;
-  $("policy").setAttribute("aria-label", label + " by checkpoint. Latest " + display(rows.at(-1)[metric]));
+  $("policy").setAttribute("aria-label", label + " by checkpoint. Latest " + display(rows.slice(-1)[0][metric]));
   const explanation = selfplay && isScore ? "selfplay" : metric === "value_loss" && v2 ? "loss" : metric === "train_score" && v2 ? "win" : metric;
   $("caption").innerHTML = help(explanation, label) + " · ";
   if (selfplay && isScore) {
@@ -220,7 +227,7 @@ function plot(rows) {
     "Lower values mean smaller reward prediction errors on comparable games. A loss can also be predicted accurately.");
 }
 function hardware(hw) {
-  const a = hw.at(-1) || {};
+  const a = hw.slice(-1)[0] || {};
   const samples = hw.filter((s) => a.time - s.time <= 240);
   const historyData = {
     labels: samples.map((s) => new Date(s.time * 1000).toLocaleTimeString([], { hour12: false })),
@@ -343,7 +350,7 @@ function iceStatus(v) {
 }
 function iceDetails(rows, v) {
   const rounds = rows.filter(r => r.stage === "ppo");
-  const last = rounds.at(-1);
+  const last = rounds.slice(-1)[0];
   if (!last) return "";
   const ice = (v.replays || []).filter(r => r.role === "training" && r.round > 0 &&
     r.round <= last.round && r.map === "ice");
@@ -597,16 +604,16 @@ function liveAdvance(run, time) {
   const key = [run.name,run.current,run.started].join("/");
   const records = new Map(run.pending.filter(g => !g.verifying && !g.done && Number.isFinite(g.observed?.frame))
     .map(g => [g.slot + "/" + g.seed, g.observed.frame]));
-  const previous = recent.at(-1);
+  const previous = recent.slice(-1)[0];
   if (key !== samplingKey || !records.size || run.phase !== "collecting" ||
       previous && (time - previous.time > 7 || time < previous.time)) {
     recent = [];
     samplingKey = key;
   }
   if (!records.size || run.phase !== "collecting") return "";
-  if (recent.at(-1)?.time !== time) {
+  if (recent.slice(-1)[0]?.time !== time) {
     let frames = 0;
-    const last = recent.at(-1);
+    const last = recent.slice(-1)[0];
     if (last) for (const [id, frame] of records) {
       if (last.records.has(id)) frames += Math.max(0,frame-last.records.get(id));
     }
@@ -723,7 +730,7 @@ async function recentStarts(report,branch) {
   if (report.learner_starts || !report.latest || report.invalid_pairs || branch !== "ice-pairs") return;
   try {
     const response = await fetch("/api/training-replays/ice-pairs/"+report.latest,
-      {cache:"no-store",signal:AbortSignal.timeout(30000)});
+      {cache:"no-store",signal:timeoutSignal(30000)});
     if (!response.ok) return;
     const data = await response.json();
     if (data.round!==report.latest || data.missing || data.rows.length!==32) return;
@@ -778,7 +785,7 @@ async function refreshElo(force = false) {
   $("elo-refresh").textContent = "Checking…";
   elo.version = current;
   try {
-    const response = await fetch("/api/"+branch+"/elo",{cache:"no-store",signal:AbortSignal.timeout(45000)});
+    const response = await fetch("/api/"+branch+"/elo",{cache:"no-store",signal:timeoutSignal(45000)});
     if (!response.ok) throw new Error("Ratings unavailable");
     const report = await response.json();
     if (!Array.isArray(report.rows) || report.latest < current) throw new Error("Incomplete Elo report");
@@ -849,7 +856,7 @@ function sessionComparison(session) {
   </section>`;
 }
 function selfplayDetails(history, paired) {
-  const latest = history.filter(h => h.snapshots?.length).at(-1);
+  const latest = history.filter(h => h.snapshots?.length).slice(-1)[0];
   if (!latest) return "";
   return `<section class="panel"><div class="section"><h2>Self-play on Ice</h2>
     <small>Learner ${version(latest.version-1)} · Round ${version(latest.version)}</small></div>
@@ -948,7 +955,7 @@ function training() {
     games = sum(h, "episodes");
   const timed = h.filter(x => x.stage === "ppo" && Number.isFinite(x.fps));
   const timedSeconds = sum(timed, "collect_s");
-  const latest = iceSeries && timed.at(-1);
+  const latest = iceSeries && timed.slice(-1)[0];
   const batchTiming = (campaign || r.wide) && latest?.policy_credit ? `
     <div class="section mt-3"><b class="gold">${version(latest.version)} · Last batch</b>
       ${pill(latest.terrain_cache ? "Terrain cache active" : "Stock simulation", "blue")}</div>
@@ -957,7 +964,7 @@ function training() {
     <p class="mt-2 mb-0">${help("credit", fmt(latest.cuda_recurrent_batches || 0) + " parallel CUDA updates")} ·
       ${fmt(latest.actor_steps ?? latest.steps)} policy decisions · ${fmt(latest.scripted_steps || 0)} scripted decisions used for value prediction.</p>` : "";
   const samples = data.hardware,
-    gpu = samples.at(-1)?.gpu;
+    gpu = samples.slice(-1)[0]?.gpu;
   const elapsed =
     r.sessions.length && sum(r.sessions, "games") === games ? sum(r.sessions, "seconds") : total;
   const modelStatus = r.wide ? `<div class="objective">
@@ -985,7 +992,7 @@ function training() {
       fmt(games),
       "",
       paired ? `${fmt(sum(h,"trajectories"))} training trajectories` : "Games in saved checkpoints",
-      h.reduce((a,x) => { a.push((a.at(-1) || 0) + x.episodes); return a; }, []),
+      h.reduce((a,x) => { a.push((a.slice(-1)[0] || 0) + x.episodes); return a; }, []),
     ) +
     card(
       "steps",
@@ -1003,7 +1010,7 @@ function training() {
       "gold",
       iceSeries ? (timedSeconds ? fmt(sum(timed, "frames") / timedSeconds) : "—") : elapsed ? fmt(r.frames / elapsed) : "—",
       "fps",
-      iceSeries ? (timed.length ? "Latest timed round · " + fmt(timed.at(-1).fps) + " fps" : "Awaiting a timed round") : "Average simulated frames/s",
+      iceSeries ? (timed.length ? "Latest timed round · " + fmt(timed.slice(-1)[0].fps) + " fps" : "Awaiting a timed round") : "Average simulated frames/s",
       iceSeries ? timed.map(x => x.fps) : h.filter(x => x.collect_s).map(x => (x.steps * 128) / (x.collect_s + x.learn_s)),
     ) +
     card(
@@ -1012,7 +1019,7 @@ function training() {
       "green",
       fmt(gpu),
       gpu == null ? "" : "%",
-      samples.length ? "System sample · " + stamp(samples.at(-1).time) : "Reading GPU…",
+      samples.length ? "System sample · " + stamp(samples.slice(-1)[0].time) : "Reading GPU…",
       samples
         .slice(-32)
         .map((x) => x.gpu)
@@ -1055,7 +1062,7 @@ function training() {
  }</div>${simulatorPanel(v?.simulator)}${offlinePanel(v)}`
     : simulatorPanel(v?.simulator);
   $("history").innerHTML = h.length
-    ? diagnostics(h.filter(x=>x.stage === "ppo").at(-1),v) + `<section class="panel"><div class="section"><h2>Checkpoints</h2><small>Newest first</small></div>
+    ? diagnostics(h.filter(x=>x.stage === "ppo").slice(-1)[0],v) + `<section class="panel"><div class="section"><h2>Checkpoints</h2><small>Newest first</small></div>
       <p>One row per update. Entropy uses nats. Select an underlined heading to see how it is measured.</p>` +
       table(
         ["Version", "Stage", "Games", ...(paired ? ["Trajectories"] : []), ...(iceSeries ? [winsTitle] : []), "Decisions", selfplay ? "Self-play score" : v ? "Win rate" : "Score", v ? "Loss" : "Value loss", "Entropy", "Collect", "Learn"],
@@ -1173,7 +1180,7 @@ function techLabels(row) {
   if (!row.tech?.length) return "—";
   const show = row.tech.filter(code => code in techNames &&
     (code === techFilter.value || !["NAPOWR", "NAWEAP", "NARADR"].includes(code)));
-  if (!show.length) show.push(row.tech.includes("NARADR") ? "NARADR" : row.tech.at(-1));
+  if (!show.length) show.push(row.tech.includes("NARADR") ? "NARADR" : row.tech.slice(-1)[0]);
   const labels = show.map(code => {
     const color = code === techFilter.value ? "green" : ["APOC", "ZEP", "V3", "DESO"].includes(code) ? "blue" : "accent";
     return `<span class="pill py-1 px-2 ${color}" title="${esc(code)}">${esc(techNames[code])}</span>`;
@@ -1232,7 +1239,7 @@ function replayLabel(r) {
     }
     const method = r.panel === "capacity" ? "Greedy" : r.guarded ? "Miner guard" : "Standard";
     return esc(pilotTitle(r)) + " · " + fmt(r.params) + " parameters" +
-      '<br><small>' + method + " · Trial " + esc(r.event.split("-").at(-1).slice(0,6)) + "</small>";
+      '<br><small>' + method + " · Trial " + esc(r.event.split("-").slice(-1)[0].slice(0,6)) + "</small>";
   }
   if (r.source === "squad-guard") return `Squad diagnostic · ${esc(squadLabels[r.role] || r.mode)} · ${esc(r.event.slice(0, 6))}`;
   if (r.source === "league") return "League · " + esc(r.role.slice(7)) + " · " + esc(r.id.split("_")[0]);
@@ -1241,7 +1248,7 @@ function replayLabel(r) {
   if (r.source === "squad-trials") return "Experiment · " + esc(r.id.slice(0, 5));
   if (r.source === "short-game") return "Surrender · frame " + fmt(r.sale_frame);
   if (r.source === "ice-v2") return "V2 · " + esc(r.role) + (r.round != null ? " · " + version(r.round) : "");
-  if (r.source !== "training" && Object.hasOwn(trainingLabels,r.source)) return trainingLabels[r.source] + " · player " + version(r.version) + " · round " + version(r.round);
+  if (r.source !== "training" && Object.prototype.hasOwnProperty.call(trainingLabels,r.source)) return trainingLabels[r.source] + " · player " + version(r.version) + " · round " + version(r.round);
   if (r.source === "training" || r.source === "highlight") return (hasWideRun() ? "Legacy training" : "Training") + " · player " + version(r.version) +
     (r.round ? " · round " + version(r.round) : "");
   if (r.version) return "Iraq " + version(r.version);
@@ -1249,7 +1256,7 @@ function replayLabel(r) {
 }
 const watchButton = r => r.source === "gem-play"
   ? `<div class="replay-commands"><button class="command" data-source="gem-play" data-id="${esc(r.id)}">▶ Watch</button></div>`
-  : Object.hasOwn(trainingLabels,r.source) && !r.verified
+  : Object.prototype.hasOwnProperty.call(trainingLabels,r.source) && !r.verified
   ? `<div class="replay-commands"><button class="command" data-source="${esc(r.source)}" data-verify="1" data-id="${esc(r.id)}">Verify &amp; watch</button></div>`
   : `<div class="replay-commands">
   <a class="command forces" href="#guide" data-forces="${esc(r.id)}" data-origin="${esc(r.source)}"
@@ -1350,7 +1357,7 @@ async function refreshRounds() {
   try {
     const folder = Object.keys(trainingSources).find(name => trainingSources[name] === source);
     const prefix = folder ? folder + "/" : "";
-    const res = await fetch("/api/training-replays/" + prefix + number, {cache:"no-store", signal:AbortSignal.timeout(12000)});
+    const res = await fetch("/api/training-replays/" + prefix + number, {cache:"no-store", signal:timeoutSignal(12000)});
     if (!res.ok) throw new Error("Missing training round");
     const page = await res.json();
     if (request !== roundRequest || select.value !== number) return;
@@ -1384,7 +1391,7 @@ async function refreshTrials() {
   if (!fieldMode || fieldLoading || !$("replays").classList.contains("active")) return;
   fieldLoading = true;
   try {
-    const res = await fetch("/api/field-replays", {cache:"no-store", signal:AbortSignal.timeout(20000)});
+    const res = await fetch("/api/field-replays", {cache:"no-store", signal:timeoutSignal(20000)});
     if (!res.ok) throw new Error("No trial index");
     const rows = await res.json();
     if (!Array.isArray(rows)) throw new Error("Invalid trial index");
@@ -1517,7 +1524,7 @@ $("replays").addEventListener("click", async (e) => {
   const source = e.target.dataset.source;
   if (source === "league") {
     if (!/^[a-z0-9-]{1,48}_(train|parent|candidate)-[0-9]{2}$/.test(key)) return;
-  } else if (Object.hasOwn(trainingLabels,source)) {
+  } else if (Object.prototype.hasOwnProperty.call(trainingLabels,source)) {
     if (!/^[0-9]{4}-[0-9]{2}-[a-f0-9]{6}$/.test(key)) return;
   } else if (source === "field-trials") {
     if (!/^(practice|screen|confirm)-(0|[1-9][0-9]?)-[a-z0-9-]{1,32}_83[012][0-9]{6}-[01]$/.test(key)) return;
@@ -1612,7 +1619,7 @@ async function refresh() {
   if (loading) return;
   loading = true;
   try {
-    const res = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(data ? 8000 : 20000) });
+    const res = await fetch("/api/status", { cache: "no-store", signal: timeoutSignal(data ? 8000 : 20000) });
     if (!res.ok) throw new Error("Monitor returned " + res.status);
     data = await res.json();
     render();
@@ -1627,7 +1634,11 @@ async function refresh() {
     $("freshness").replaceChildren();
     recent = [];
     $("connection").parentNode.classList.add("offline");
-    $("banner").textContent = "Cannot refresh data. Check Monitor.cmd. The last readings may be outdated.";
+    $("banner").textContent = "Cannot refresh data. " + error.message + " ";
+    const link = document.createElement("a");
+    link.href = "/live";
+    link.textContent = "Open the direct training view";
+    $("banner").appendChild(link);
     $("banner").hidden = false;
   } finally {
     loading = false;

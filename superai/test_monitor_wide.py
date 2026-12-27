@@ -12,6 +12,33 @@ import monitor
 
 
 class WideStatus(unittest.TestCase):
+    def test_direct_view_skips_stream_and_catalog(self):
+        with TemporaryDirectory() as path, patch.object(monitor, "RUNS", Path(path).resolve()):
+            root = monitor.RUNS / "ice-remote-v0036"
+            game = root / "games/0002-00-abcdef"
+            game.mkdir(parents=True)
+            (root / "state.json").write_text('{"version":1}')
+            (root / "live.json").write_text(json.dumps(dict(
+                phase="collecting", current=2, workers=32, device="cuda", started=monitor.time.time(),
+                pid=monitor.psutil.Process().pid)))
+            (game / "duel.json").write_text("{}")
+            (game / "steps.dat").write_bytes(bytes(8 + 4658 * 4 * 5))
+            req = WideReplays.request("/live")
+            monitor.Handler.do_GET(req)
+            req.send_response.assert_called_once_with(200)
+            html = req.wfile.getvalue().decode()
+            for text in ("ice-remote-v0036", "Checkpoint v0001", "32 workers", "Playing", "<td>5</td>"):
+                self.assertIn(text, html)
+            self.assertNotIn("<script", html)
+
+    def test_nonfinite_hardware_values_do_not_break_json(self):
+        with patch.object(monitor.subprocess, "check_output", return_value="GPU, 4, 8, 4096, NaN, inf"):
+            data = monitor.machine()
+            self.assertEqual(data["gpu"], 4)
+            self.assertNotIn("temp", data)
+            self.assertNotIn("power", data)
+            json.dumps(data, allow_nan=False)
+
     def test_standalone_league_appears_after_monitor_started(self):
         with TemporaryDirectory() as path, patch.object(monitor, "RUNS", Path(path)):
             self.assertEqual(monitor.snapshot({})["runs"], [])

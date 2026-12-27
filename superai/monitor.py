@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+from html import escape
 import math
 import re
 from collections import Counter, deque
@@ -112,7 +113,9 @@ def machine():
         d["name"] = name
         for key, value in zip(("gpu", "used", "total", "temp", "power"), values, strict=False):
             try:
-                d[key] = float(value)
+                reading = float(value)
+                if math.isfinite(reading):
+                    d[key] = reading
             except ValueError:
                 pass
     except (OSError, subprocess.SubprocessError):
@@ -1093,6 +1096,57 @@ def archive_status():
                 gpu_research=gpu_research())
 
 
+def live_page():
+    """A script-free view that bypasses the telemetry cache and replay catalogs."""
+    sections = []
+    for name in (*reversed(training_replays.SELFPLAY_RUNS), "ice-rapid", "ice-battle", "ice-8m", "local-ice"):
+        folder = local_league() if name == "local-ice" else RUNS / name
+        if folder.resolve() != folder:
+            continue
+        state = read(folder / "state.json", {})
+        live = read(folder / "live.json", {})
+        if not isinstance(live, dict) or not isinstance(state, dict) or not (live or state):
+            continue
+        phase = str(live.get("phase", "idle"))
+        if phase in ACTIVE:
+            try:
+                if psutil.Process(live["pid"]).create_time() > live["started"] + 2:
+                    phase = "interrupted"
+            except (psutil.Error, KeyError, ValueError, TypeError, OverflowError):
+                phase = "interrupted"
+        current = live.get("current")
+        version = state.get("version")
+        games = []
+        if type(current) is int and phase in ACTIVE:
+            for game in sorted((folder / "games").glob(f"{current:04d}-*")):
+                try:
+                    if not (game / "duel.json").is_file() or game.stat().st_mtime < live.get("started", 0) - 2:
+                        continue
+                    finished = (game / "result.json").is_file()
+                    work = "Finished" if finished else "Verifying" if (game / "verify.log").is_file() else "Playing"
+                    steps = game / "steps.dat"
+                    count = max(0, (steps.stat().st_size - 8) // (4658 * 4)) if steps.exists() else 0
+                    games.append(f"<tr><td>{escape(game.name)}</td><td>{work}</td><td>{count}</td></tr>")
+                except OSError:
+                    continue
+        checkpoint = f"v{version:04d}" if type(version) is int else "Pending"
+        info = [phase, f"Checkpoint {checkpoint}", str(live.get("workers", "?")) + " workers",
+                str(live.get("device", "Device pending"))]
+        if games:
+            info.append(f"{len(games)} matches started this round")
+        table = ("<table><tr><th>Match</th><th>State</th><th>Decisions</th></tr>" +
+                 "".join(games) + "</table>") if games else ""
+        sections.append(f"<section><h2>{escape(name)}</h2><p>{escape(' · '.join(info))}</p>{table}</section>")
+    content = "".join(sections) or "<p>No Ice league found in this installation. Check the trainer window and the runs folder.</p>"
+    return ("""<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="refresh" content="5">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>SuperAI | Live Ice training</title>
+    <style>body{background:#131712;color:#e3e9db;max-width:900px;margin:2rem auto;padding:0 16px;font:16px Segoe UI,sans-serif}
+    h1,h2,a{color:#f4c54a}section{padding:8px 16px 16px;margin:20px 0;background:#20251e;border:1px solid #535b46}
+    table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px;border-bottom:1px solid #4b5543}</style>
+    <h1>Ice training</h1><a href="/#training">Full dashboard</a> · Refreshes every 5 seconds · """ +
+            time.strftime("%H:%M:%S") + content + "</html>").encode("utf-8")
+
+
 def snapshot(archive=None):
     runs = []
     local = local_league()
@@ -1659,7 +1713,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         path = urlsplit(self.path).path
         if path == "/api/status":
-            body, kind = self.server.stream.get(), "application/json"
+            try:
+                body, kind = self.server.stream.get(), "application/json"
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, OverflowError) as exc:
+                print("Status snapshot failed", repr(exc), flush=True)
+                return self.send_error(503, "Status unavailable. Open /live for the direct training view.")
+        elif path == "/live":
+            body, kind = live_page(), "text/html"
         elif path in ("/api/ice-pairs/elo", "/api/ice-map/elo", "/api/ice-remote/elo", "/api/ice-remote-v0036/elo"):
             # Rebuilding from new receipts should never block the live status stream.
             if not _ELO_LOCK.acquire(blocking=False):
@@ -1730,26 +1790,30 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--port", type=int, default=8766)
     p.add_argument("--open", action="store_true")
+    p.add_argument("--live", action="store_true", help="Open the script-free training view")
     p.add_argument("--local-out", type=Path, help="Match the standalone ice_start.py --out directory")
     a = p.parse_args()
     LOCAL_OUT = a.local_out.resolve() if a.local_out else None
     url = f"http://127.0.0.1:{a.port}/"
+    page = url + ("live" if a.live else "#training")
     try:
         server = MonitorServer(("127.0.0.1", a.port), Handler)
     except OSError:
         if a.open:
-            with urllib.request.urlopen(url + "api/status", timeout=3) as r:
-                if json.load(r).get("app") == "SuperAI":
-                    webbrowser.open(url)
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(url + ("live" if a.live else "api/status"), timeout=5) as r:
+                if (b"SuperAI | Live Ice training" in r.read() if a.live else json.load(r).get("app") == "SuperAI"):
+                    webbrowser.open(page)
                     return
         raise
     with server:
         server.viewer = None
         server.viewer_lock = threading.Lock()
         server.stream = Stream()
-        print("SuperAI monitor", url, "   Ctrl+C to stop", flush=True)
+        print("SuperAI monitor", page, "   Ctrl+C to stop", flush=True)
+        print("Direct training view", url + "live", flush=True)
         if a.open:
-            webbrowser.open(url)
+            threading.Thread(target=webbrowser.open, args=(page,), daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
