@@ -22,7 +22,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 REPO = "azuss2/ra2-ice-8m"
 HUB = "https://huggingface.co"
-LEAGUES = ("ice-remote", "ice-remote-v0036", "ice-remote-v0041", "ice-remote-v0046", "ice-remote-v0047")
+LEAGUES = ("ice-remote", "ice-remote-v0036", "ice-remote-v0041", "ice-remote-v0046", "ice-remote-v0047", "ice-remote-tactics")
 CURSOR = ".hf-sync.json"
 MODEL, BOOK = "ice-8m.pt", "ice-8m.book"
 

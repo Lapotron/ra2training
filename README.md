@@ -69,6 +69,15 @@ The game saves the replay, result and controller log in
 
 ## Start remote Ice self-play and the dashboard
 
+### Try the tactical player on a separate branch
+
+After the current trainer exits, run `Train-Tactics.cmd --workers 32 --minutes 480` in
+`superai`. This starts or resumes **Ice Tactical Self-play 8M** without CPU calibration.
+The first run inherits the latest verified local round of `ice-remote-v0047`, or the
+published v0047 checkpoint if that league has no rounds. The old league stays intact.
+See [the Ice tactics study](superai/TACTICS.md) for the measured learning rate,
+infantry drills, paired Brutal tests, replay launcher and limitations.
+
 ### Start from the published v0047 checkpoint
 
 In an existing Git installation with CUDA, stop any active trainer at a

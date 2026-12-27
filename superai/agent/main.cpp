@@ -28,7 +28,7 @@ struct Player {
     int style=0;
     bool learned=false, sample=false;
     Intent intent{};
-    std::ofstream rollout, debug, guardLog, squadLog, cashLog, distressLog, microLog;
+    std::ofstream rollout, debug, guardLog, squadLog, cashLog, distressLog, microLog, rollLog;
     std::ofstream bunkerLog, bunkerPositions;
     std::ofstream gemLog,gemInspect;
     std::ofstream mapLog,mapSurvey;
@@ -136,6 +136,12 @@ struct Player {
                 bunkerPositions.exceptions(std::ios::badbit|std::ios::failbit);
                 bunkerPositions.open(arg());
                 bunkerPositions<<"frame,kind,x,y,mission,moving,dest_x,dest_y\n"<<std::flush;
+            }
+            else if(flag=="--no-roll") brain.rollPolicy=false;
+            else if(flag=="--roll-log") {
+                rollLog.exceptions(std::ios::badbit | std::ios::failbit);
+                rollLog.open(arg());
+                rollLog<<"frame,x,y\n"<<std::flush;
             }
             else if(flag=="--drone-policy") brain.dronePolicy=true;
             else if(flag=="--transport-policy") brain.transportPolicy=true;
@@ -476,6 +482,7 @@ struct Player {
                     <<brain.droneIsolations<<','<<brain.droneFinishes<<','<<brain.droneInterceptions<<','
                     <<brain.interceptCapture<<','<<brain.interceptControl<<'\n'<<std::flush;
         }
+        if(rollLog.is_open()) brain.logRoll(rollLog,int(v["tick"].integer()),int(v["frame"].integer()));
         if(squadLog.is_open()) recordTanks(v,orders);
         if(cashLog.is_open()) brain.cashRecord(v,orders,cashLog);
         if(bunkerPositions.is_open() && v["frame"].integer()<=8192) {

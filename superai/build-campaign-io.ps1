@@ -36,7 +36,7 @@ Path(sys.argv[1], 'ra_arena_bot.hpp').write_text(source,encoding='utf-8')
     if ($LASTEXITCODE -ne 0) { throw 'Spy guard build failed' }
     & ".\test_spy_guard.exe"
     if ($LASTEXITCODE -ne 0) { throw 'Spy guard test failed' }
-    foreach ($suite in @('contact_guard','squad','engagement','economy','miner_guard','gem_mining','gem_placement','map_memory')) {
+    foreach ($suite in @('contact_guard','squad','roll_tactics','engagement','economy','miner_guard','gem_mining','gem_placement','map_memory')) {
         cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /permissive- /W4 "/I$dir" "/I$root\agent" "$root\agent\test_$suite.cpp"
         if ($LASTEXITCODE) { throw "Build failed for test_$suite" }
         & ".\test_$suite.exe"

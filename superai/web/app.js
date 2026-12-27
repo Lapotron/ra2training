@@ -84,11 +84,13 @@ const hasWideRun = () => data.runs.some(r => r.wide);
 const trainingLabels = {"training":"Legacy campaign","training-8m":"Ice 8M","training-local":"Ice vs Brutal 8M",
   "training-battle":"Ice Battle 8M","training-rapid":"Ice Rapid 8M","training-selfplay":"Ice Self-play 8M",
   "training-pairs":"Ice Paired Self-play 8M","training-map":"Ice Map Memory 8M","training-remote":"Ice Remote Self-play 8M (v0030)","training-remote36":"Ice Remote Self-play 8M (v0036)",
-  "training-remote46":"Ice Remote Self-play 8M (v0046)","training-remote47":"Ice Remote Self-play 8M (v0047)"};
+  "training-remote46":"Ice Remote Self-play 8M (v0046)","training-remote47":"Ice Remote Self-play 8M (v0047)",
+  "training-tactics":"Ice Tactical Self-play 8M"};
 const trainingSources = {"ice-8m":"training-8m","local-ice":"training-local","ice-battle":"training-battle","ice-rapid":"training-rapid",
   "ice-selfplay":"training-selfplay","ice-pairs":"training-pairs","ice-map":"training-map","ice-remote":"training-remote","ice-remote-v0036":"training-remote36",
-  "ice-remote-v0046":"training-remote46","ice-remote-v0047":"training-remote47"};
-const isSelfplay = source => ["training-selfplay","training-pairs","training-map","training-remote","training-remote36","training-remote46","training-remote47"].includes(source);
+  "ice-remote-v0046":"training-remote46","ice-remote-v0047":"training-remote47",
+  "ice-remote-tactics":"training-tactics"};
+const isSelfplay = source => ["training-selfplay","training-pairs","training-map","training-remote","training-remote36","training-remote46","training-remote47","training-tactics"].includes(source);
 const wideName = run => trainingLabels[trainingSources[run.name]] || "Ice 8M";
 Chart.defaults.color = "#b7bbae";
 Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif';
@@ -772,7 +774,7 @@ function showElo(report) {
 }
 async function refreshElo(force = false) {
   const panel = $("ice-elo");
-  panel.hidden = !["ice-pairs","ice-map","ice-remote","ice-remote-v0036","ice-remote-v0046","ice-remote-v0047"].includes(active?.name);
+  panel.hidden = !["ice-pairs","ice-map","ice-remote","ice-remote-v0036","ice-remote-v0046","ice-remote-v0047","ice-remote-tactics"].includes(active?.name);
   if (panel.hidden || document.hidden || !$("training").classList.contains("active") || elo.loading) return;
   const current = active.version, branch = active.name;
   if (!force && elo.branch === branch && elo.version === current && Date.now() < elo.next) return;
@@ -914,7 +916,7 @@ function training() {
   const campaign = r.name === "campaign" && data.campaign;
   const v = r.name === "ice-v2" && data.v2;
   const selfplay = isSelfplay(trainingSources[r.name]);
-  const paired = ["ice-pairs","ice-map","ice-remote","ice-remote-v0036","ice-remote-v0046","ice-remote-v0047"].includes(r.name);
+  const paired = ["ice-pairs","ice-map","ice-remote","ice-remote-v0036","ice-remote-v0046","ice-remote-v0047","ice-remote-tactics"].includes(r.name);
   const session = paired && r.session8h;
   const winsTitle = selfplay ? "Self-play wins" : "Ice wins";
   const iceSeries = Boolean(campaign || v || r.wide);
@@ -1463,7 +1465,7 @@ function replays(force = false) {
   }
   const hasTech = rows.some(r => r.tech?.length);
   const hasMicro = roundMode && roundSource === "training-rapid";
-  const pairedStyles = roundMode && ["training-pairs","training-map","training-remote","training-remote36","training-remote46","training-remote47"].includes(roundSource);
+  const pairedStyles = roundMode && ["training-pairs","training-map","training-remote","training-remote36","training-remote46","training-remote47","training-tactics"].includes(roundSource);
   techFilter.hidden = !hasTech;
   if (!hasTech) techFilter.value = "";
   techNote.hidden = fieldMode || !hasTech;

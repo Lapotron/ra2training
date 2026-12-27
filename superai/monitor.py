@@ -1288,7 +1288,8 @@ TRAINING_RUNS = {"training": "campaign", "training-8m": "ice-8m", "training-batt
                  "training-rapid": "ice-rapid", "training-selfplay": "ice-selfplay",
                   "training-pairs": "ice-pairs", "training-map":"ice-map", "training-local":"local-ice",
                   "training-remote": "ice-remote", "training-remote36": "ice-remote-v0036",
-                  "training-remote46": "ice-remote-v0046", "training-remote47": "ice-remote-v0047"}
+                  "training-remote46": "ice-remote-v0046", "training-remote47": "ice-remote-v0047",
+                  "training-tactics": "ice-remote-tactics"}
 TRAINING_PREFIXES = {folder: source for source, folder in TRAINING_RUNS.items() if folder in WIDE_RUNS}
 
 

@@ -91,7 +91,9 @@ Multi2={0 if reverse else 6}
 
 
 def prepare(args):
-    actor, policy, book = player(args.version)
+    _, policy, book = player(args.version)
+    import tactical_player
+    actor = tactical_player.actor()
     seed = secrets.randbelow(2**31-1) + 1
     base = build.BASE / "checks" if args.smoke else arena.ROOT / "runs/challenges"
     folder = base / (datetime.now().strftime("%Y%m%d-%H%M%S") + f"-{seed}")

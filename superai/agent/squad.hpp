@@ -174,6 +174,7 @@ private:
         }
         const bool retreat=now<regroupUntil && !defend;
         const bool guardHome=defensive && !away;
+        rollInfantry(s,orders,tanks,retreat,defend?raid:nullptr);
         squadPhase=defend?"defend":retreat?"regroup":away?"advance":"assemble";
         Point aim=defend?raid->p:away?squadGoal:rallyPoint;
         if(atlas && away && !defend && !retreat && !closing && !opposition && squadReady>=2) {

@@ -752,6 +752,7 @@ private:
 #include "spy_guard.hpp"
 #include "contact_guard.hpp"
 #include "intercept_policy.hpp"
+#include "roll_tactics.hpp"
 #include "squad.hpp"
 #include "micro_teacher.hpp"
 #include "transport_policy.hpp"
